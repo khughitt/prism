@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: khughitt/niri-material
-          ref: 3be57dc203fe6c8e854b6f0e427a645688d343ab
+          ref: 6ac3c7b6cff1463d000efcabcbf29f2b315a49d1
           path: .ci-material
           sparse-checkout: resources/materials/pipeline.json
           sparse-checkout-cone-mode: false

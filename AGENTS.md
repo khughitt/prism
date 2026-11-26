@@ -51,7 +51,7 @@ just, Python 3.11 or newer, bash and zsh on PATH.
   with the copy in the niri-material checkout (`NIRI_MATERIAL_DIR`, or the registered
   `material` project), so a schema change on either side alone fails it. Hosted CI
   supplies a separate sparse renderer checkout pinned to
-  [3be57dc](https://github.com/khughitt/niri-material/commit/3be57dc203fe6c8e854b6f0e427a645688d343ab).
+  [6ac3c7b](https://github.com/khughitt/niri-material/commit/6ac3c7b6cff1463d000efcabcbf29f2b315a49d1).
   This compares a fixed renderer revision; update the pin when changing the schema.
   The hosted renderer comparison must execute rather than skip.
   `test/pipeline-interactions.test.js` fails while the generated block of
