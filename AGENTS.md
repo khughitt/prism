@@ -4,6 +4,7 @@
 Resolves appearance definitions and applies them to their targets
 
 Authority: `docs/store.md`, `docs/definitions.md`, `docs/noctalia-plugin.md`
+Code follows `tools/code-organization.md`.
 <!-- ops:identity end -->
 
 ## Setup
