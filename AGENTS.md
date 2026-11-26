@@ -68,8 +68,9 @@ just, Python 3.11 or newer, bash and zsh on PATH.
   renderer's pipeline schema vendored from niri-material.
 - `integrations/` — one directory per sink (`niri`, `kitty`, `debug-backdrop`), each
   with its `manifest.yaml`, and `integrations/noctalia-plugin/`, the Noctalia v5 panel
-  plugin. Departure: each sink keeps its renderer JS beside the manifest and `apply`
-  that prism runs by path, outside `src/`, so a sink stays one directory.
+  plugin. Departure: each sink keeps its renderer files (JS, and the debug backdrop's
+  QML shell) beside the manifest and `apply` that prism runs by path, outside `src/`
+  and any language root, so a sink stays one directory.
   Departure: the plugin is Luau with no language root, because Noctalia loads it from
   this directory, linked into its plugins directory.
 - `resources/profiles/` — the starter profiles.

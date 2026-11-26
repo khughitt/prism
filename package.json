@@ -6,6 +6,7 @@
   "repository": { "type": "git", "url": "git+https://github.com/khughitt/prism.git" },
   "type": "module",
   "engines": { "node": ">=20" },
+  "bin": { "prism": "bin/prism" },
   "scripts": {
     "test": "npm run --silent test:node -- tests/*.test.js tests/commands/*.test.js tests/integrations/*/*.test.js tests/integrations/noctalia-plugin/contract.test.mjs && npm run --silent test:plugin-lua",
     "test:node": "node --test --test-reporter=dot --test-reporter-destination=stdout --test-reporter=./tests/support/summary-reporter.mjs --test-reporter-destination=stdout",
