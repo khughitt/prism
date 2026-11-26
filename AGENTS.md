@@ -60,19 +60,24 @@ just, Python 3.11 or newer, bash and zsh on PATH.
 
 ## Layout
 
-- `bin/prism` — the launcher; `src/` — the store, resolution, commands and sinks
-  runner; `src/commands.js` declares the command table once.
+- `bin/prism` — the launcher; `src/` — the store, resolution and sinks runner;
+  `src/cli.js` parses and dispatches to `src/commands/`, one module per command group,
+  whose `table.js` declares the command table once.
 - `defs/` — parameter definitions by group, and `defs/rack/pipeline.json`, the
   renderer's pipeline schema vendored from niri-material.
 - `integrations/` — one directory per sink (`niri`, `kitty`, `debug-backdrop`), each
   with its `manifest.yaml`, and `integrations/noctalia-plugin/`, the Noctalia v5 panel
-  plugin.
+  plugin. Departure: each sink keeps its renderer JS beside the manifest and `apply`
+  that prism runs by path, outside `src/`, so a sink stays one directory.
+  Departure: the plugin is Luau with no language root, because Noctalia loads it from
+  this directory, linked into its plugins directory.
 - `resources/profiles/` — the starter profiles.
 - `tests/` — the node suite mirroring `src/` and `integrations/` (the plugin's Lua
   checks in `tests/integrations/noctalia-plugin/`), with its workers and reporter in
   `tests/support/`.
-- `tools/` — files vendored from ops (never edit them in place; see
-  `tools/README.md`).
+- `tools/` — files vendored from ops, the code organization guide among them (never
+  edit them in place; see `tools/README.md`). Departure: the guide puts these under
+  vendor/ops/, which waits on ops relocating its tooling.
 - `docs/` — current public references. New specs, plans, briefs and handoffs go
   to the private records directory (`tasks where` names it), not this tree.
 
@@ -80,4 +85,5 @@ just, Python 3.11 or newer, bash and zsh on PATH.
 
 - A change to prism's command surface is a change to ops's `cli.toml` first, then
   `vendored adopt` here: `tools/cli.toml` and `tools/cli_surface.py` are byte copies,
-  and `tests/cli-surface.test.js` fails while `src/commands.js` and the table disagree.
+  and `tests/cli-surface.test.js` fails while `src/commands/table.js` and the table
+  disagree.

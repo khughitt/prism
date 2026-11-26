@@ -18,12 +18,12 @@ fs.writeFileSync(path.join(integ, 'slowsink', 'manifest.yaml'),
   'sink: slowsink\nbinds:\n  - {param: terminal.background.opacity.inactive, liveness: reload}\n');
 process.env.PRISM_INTEGRATIONS_DIR = integ;
 
-const cli = await import('../src/cli.js');
-const { activePath, scratchPath, resolvedPath, valuesPath, defsDir } = await import('../src/paths.js');
-const { contextPath, readActive, readContext, writeActive, writeContext, writeLook, readPair, writeRuntime } = await import('../src/contexts.js');
-const { readScratch, writeScratch } = await import('../src/scratch.js');
-const { loadDefs } = await import('../src/defs.js');
-const { loadStore } = await import('../src/layers.js');
+const cli = await import('../../src/cli.js');
+const { activePath, scratchPath, resolvedPath, valuesPath, defsDir } = await import('../../src/paths.js');
+const { contextPath, readActive, readContext, writeActive, writeContext, writeLook, readPair, writeRuntime } = await import('../../src/contexts.js');
+const { readScratch, writeScratch } = await import('../../src/scratch.js');
+const { loadDefs } = await import('../../src/defs.js');
+const { loadStore } = await import('../../src/layers.js');
 const defs = loadDefs(defsDir());
 
 beforeEach(() => {
@@ -190,7 +190,7 @@ test('an empty diff runs no sink and a repeated wallpaper is a no-op', async () 
   assert.equal(await cli.run(['context', 'wallpaper', untuned], { runner: (m) => calls.push(m.sink) }), 0);
   assert.deepEqual(calls, []);
   assert.equal(fs.readFileSync(resolvedPath(), 'utf8'), before);
-  const { wallpaperId } = await import('../src/contexts.js');
+  const { wallpaperId } = await import('../../src/contexts.js');
   assert.deepEqual(readActive(), { wallpaper: { id: wallpaperId(untuned), path: untuned } });
 
   const again = await runCaptured(['context', 'wallpaper', untuned]);
@@ -207,7 +207,7 @@ test('the wallpaper verb canonicalises the path: a symlink and its target are on
   const link = path.join(process.env.PRISM_CONFIG_DIR, 'walls', 'link.jpg');
   fs.symlinkSync(real, link);
   assert.equal(await cli.run(['context', 'wallpaper', link], { runner: () => {} }), 0);
-  const { wallpaperId } = await import('../src/contexts.js');
+  const { wallpaperId } = await import('../../src/contexts.js');
   assert.deepEqual(readActive(), { wallpaper: { id: wallpaperId(real), path: real } });
 });
 
@@ -275,7 +275,7 @@ test('an unchanged slot is still validated: re-activating a broken context fails
   assert.notEqual(again.code, 0);
   assert.match(again.stderr, /glass\.ior: 99 outside range/);
 
-  const { wallpaperId } = await import('../src/contexts.js');
+  const { wallpaperId } = await import('../../src/contexts.js');
   const a = wallpaperFile('a.jpg');
   const id = wallpaperId(a);
   writeActive({});
@@ -324,7 +324,7 @@ test('interrupted active profile deletion leaves a valid slot before file remova
 });
 
 test('delete recovers from malformed active context files with a full fan-out', async () => {
-  const { contextPath } = await import('../src/contexts.js');
+  const { contextPath } = await import('../../src/contexts.js');
   fs.writeFileSync(valuesPath(), 'terminal.background.opacity.inactive: 0.6\n');
   for (const contents of ['- invalid\n- shape\n', 'glass.ior: [\n']) {
     writeContext('profile', 'broken', { source: null, values: {} });
@@ -344,7 +344,7 @@ test('delete recovers from malformed active context files with a full fan-out', 
 // The panel reports the held layers for each parameter. Their ranking is the
 // store's knowledge, so describe states it instead of copying it into clients.
 test('describe reports the resolution order, low to high', async () => {
-  const { RESOLUTION_ORDER } = await import('../src/layers.js');
+  const { RESOLUTION_ORDER } = await import('../../src/layers.js');
   assert.deepEqual(RESOLUTION_ORDER, ['default', 'base', 'profile', 'wallpaper', 'state', 'scratch']);
 
   const wallpaper = wallpaperFile('order.jpg');
@@ -440,7 +440,7 @@ test('context rename refuses a missing source, an existing target, the wallpaper
 test('a rotation between untuned wallpapers keeps scratch, writes no pair, and reaches no sink', async () => {
   const a = wallpaperFile('a.jpg');
   const b = wallpaperFile('b.jpg');
-  const { wallpaperId } = await import('../src/contexts.js');
+  const { wallpaperId } = await import('../../src/contexts.js');
   assert.equal(await cli.run(['context', 'wallpaper', a], { runner: () => {} }), 0);
   await cli.run(['set', 'glass.ior', '1.7'], { runner: () => {} });
   await cli.run(['set', 'glass.paneLip', '12'], { runner: () => {} });
@@ -457,7 +457,7 @@ test('a rotation between untuned wallpapers keeps scratch, writes no pair, and r
 test('a rotation onto a saved pair changes only the keys the pair sets', async () => {
   const a = wallpaperFile('a.jpg');
   const b = wallpaperFile('b.jpg');
-  const { wallpaperId } = await import('../src/contexts.js');
+  const { wallpaperId } = await import('../../src/contexts.js');
   writeContext('wallpaper', wallpaperId(b), { source: b, values: { 'glass.paneLip': 9 } });
   assert.equal(await cli.run(['context', 'wallpaper', a], { runner: () => {} }), 0);
   await cli.run(['set', 'glass.ior', '1.7'], { runner: () => {} });
@@ -474,7 +474,7 @@ test('a rotation onto a saved pair changes only the keys the pair sets', async (
 test('leaving a saved pair carries its values as pending edits that Keep for wallpaper can save', async () => {
   const a = wallpaperFile('a.jpg');
   const b = wallpaperFile('b.jpg');
-  const { wallpaperId } = await import('../src/contexts.js');
+  const { wallpaperId } = await import('../../src/contexts.js');
   writeContext('wallpaper', wallpaperId(a), { source: a, values: { 'glass.paneLip': 9 } });
   assert.equal(await cli.run(['context', 'wallpaper', a], { runner: () => {} }), 0);
   assert.deepEqual(readScratch(), {});
@@ -491,7 +491,7 @@ test('leaving a saved pair carries its values as pending edits that Keep for wal
 
 test('the first activation lets the incoming pair win over pending edits for its keys only', async () => {
   const a = wallpaperFile('a.jpg');
-  const { wallpaperId } = await import('../src/contexts.js');
+  const { wallpaperId } = await import('../../src/contexts.js');
   writeContext('wallpaper', wallpaperId(a), { source: a, values: { 'glass.paneLip': 9 } });
   await cli.run(['set', 'glass.ior', '1.7'], { runner: () => {} });
   await cli.run(['set', 'glass.paneLip', '12'], { runner: () => {} });
@@ -502,7 +502,7 @@ test('the first activation lets the incoming pair win over pending edits for its
 
 test('activate and deactivate wallpaper carry like the hook; the same wallpaper again changes nothing', async () => {
   const a = wallpaperFile('a.jpg');
-  const { wallpaperId } = await import('../src/contexts.js');
+  const { wallpaperId } = await import('../../src/contexts.js');
   writeContext('wallpaper', 'other001', { source: '/o.jpg', values: { 'glass.paneLip': 9 } });
   assert.equal(await cli.run(['context', 'wallpaper', a], { runner: () => {} }), 0);
   await cli.run(['set', 'glass.ior', '1.7'], { runner: () => {} });
@@ -527,7 +527,7 @@ test('a pending glass off survives rotation and is written into no pair', async 
   const a = wallpaperFile('a.jpg');
   const b = wallpaperFile('b.jpg');
   const c = wallpaperFile('c.jpg');
-  const { wallpaperId } = await import('../src/contexts.js');
+  const { wallpaperId } = await import('../../src/contexts.js');
   assert.equal(await cli.run(['context', 'wallpaper', a], { runner: () => {} }), 0);
   await cli.run(['set', 'glass.enabled', 'false'], { runner: () => {} });
   for (const next of [b, c]) assert.equal(await cli.run(['context', 'wallpaper', next], { runner: () => {} }), 0);
@@ -538,7 +538,7 @@ test('a pending glass off survives rotation and is written into no pair', async 
 test('an invalid incoming delta is refused before anything is written', async () => {
   const a = wallpaperFile('a.jpg');
   const b = wallpaperFile('b.jpg');
-  const { wallpaperId } = await import('../src/contexts.js');
+  const { wallpaperId } = await import('../../src/contexts.js');
   writeContext('wallpaper', wallpaperId(b), { source: b, values: { 'glass.ior': 99 } });
   assert.equal(await cli.run(['context', 'wallpaper', a], { runner: () => {} }), 0);
   await cli.run(['set', 'glass.ior', '1.7'], { runner: () => {} });
@@ -560,7 +560,7 @@ test('an invalid incoming delta is refused before anything is written', async ()
 
 test('deleting the active wallpaper clears the slot and leaves scratch: the fold has nowhere to go', async () => {
   const a = wallpaperFile('a.jpg');
-  const { wallpaperId } = await import('../src/contexts.js');
+  const { wallpaperId } = await import('../../src/contexts.js');
   writeContext('wallpaper', wallpaperId(a), { source: a, values: { 'glass.paneLip': 9 } });
   assert.equal(await cli.run(['context', 'wallpaper', a], { runner: () => {} }), 0);
   await cli.run(['set', 'glass.ior', '1.7'], { runner: () => {} });
@@ -582,7 +582,7 @@ test('profile activate and deactivate discard scratch without a wallpaper', asyn
 
 test('clear wallpaper removes the on-screen delta, resolves, fans out, and refuses a stale or untuned id', async () => {
   const a = wallpaperFile('a.jpg');
-  const { wallpaperId } = await import('../src/contexts.js');
+  const { wallpaperId } = await import('../../src/contexts.js');
   const id = wallpaperId(a);
   assert.match((await runCaptured(['context', 'clear', 'wallpaper', id])).stderr, /no active wallpaper/);
   writeContext('wallpaper', id, { source: a, values: { 'terminal.background.opacity.inactive': 0.5 } });
@@ -604,7 +604,7 @@ test('clear wallpaper removes the on-screen delta, resolves, fans out, and refus
 
 test('clear can remove a parameter-invalid on-screen pair', async () => {
   const a = wallpaperFile('broken.jpg');
-  const { wallpaperId } = await import('../src/contexts.js');
+  const { wallpaperId } = await import('../../src/contexts.js');
   const id = wallpaperId(a);
   writeContext('wallpaper', id, { source: a, values: {} });
   writeActive({ wallpaper: { id, path: a } });
@@ -802,7 +802,7 @@ test('malformed incoming and outgoing pair documents are byte-preserving refusal
 });
 
 test('profile selection and wallpaper rotation commute with empty scratch', async () => {
-  const { wallpaperId } = await import('../src/contexts.js');
+  const { wallpaperId } = await import('../../src/contexts.js');
   const w = wallpaperFile('next.jpg');
   const id = wallpaperId(w);
   writeLook('Aurora', { values: { 'glass.roughness': 0.4 }, wallpapers: {} });

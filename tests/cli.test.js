@@ -32,7 +32,7 @@ const { lockPath, resolvedPath, valuesPath, generatedPath, scratchPath, activePa
 const { writeActive, writeContext, contextPath, readContext } = await import('../src/contexts.js');
 const { VERB_KINDS } = await import('../src/contexts.js');
 const { MODES } = await import('../src/reset.js');
-const { findCommand } = await import('../src/commands.js');
+const { findCommand } = await import('../src/commands/table.js');
 const prismBin = fileURLToPath(new URL('../bin/prism', import.meta.url));
 
 // Every test starts from an identical clean store and arranges what it needs.

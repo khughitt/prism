@@ -12,13 +12,13 @@ fs.writeFileSync(path.join(integ, 'fastsink', 'manifest.yaml'),
   'sink: fastsink\nbinds:\n  - {param: terminal.background.opacity.inactive, liveness: live}\n');
 process.env.PRISM_INTEGRATIONS_DIR = integ;
 
-const cli = await import('../src/cli.js');
-const { resolvedPath, valuesPath, defsDir } = await import('../src/paths.js');
-const { contextPath, readActive, readContext, writeActive, writeContext, writeLook, readPair } = await import('../src/contexts.js');
-const { readScratch, writeScratch } = await import('../src/scratch.js');
-const { readValues } = await import('../src/values.js');
-const { loadDefs } = await import('../src/defs.js');
-const { loadStore } = await import('../src/layers.js');
+const cli = await import('../../src/cli.js');
+const { resolvedPath, valuesPath, defsDir } = await import('../../src/paths.js');
+const { contextPath, readActive, readContext, writeActive, writeContext, writeLook, readPair } = await import('../../src/contexts.js');
+const { readScratch, writeScratch } = await import('../../src/scratch.js');
+const { readValues } = await import('../../src/values.js');
+const { loadDefs } = await import('../../src/defs.js');
+const { loadStore } = await import('../../src/layers.js');
 
 const defs = loadDefs(defsDir());
 

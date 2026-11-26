@@ -1,19 +1,22 @@
 import fs from 'node:fs';
 import { stringify } from 'yaml';
 import { isDeepStrictEqual } from 'node:util';
-import { withLock } from './lock.js';
-import { lockPath } from './paths.js';
+import { withLock } from '../lock.js';
+import { lockPath } from '../paths.js';
 import {
   assertKind, assertName, contextPath, deleteContext, inspectContext, listContexts, readActive, readContext,
   readContextText, renameContext, wallpaperId, canonicalWallpaperPath, writeActive, readLook, readRuntime, writeLook, writeRuntime,
   parseExpectedSlots, assertExpectedSlots, parseLookToken,
-} from './contexts.js';
-import { activeJson, activeName, loadLayers, withScratch } from './layers.js';
-import { readScratch } from './scratch.js';
-import { checkLayer, resolveLayered, writeResolved } from './resolve.js';
-import { fanOut } from './fanout.js';
-import { carryScratch } from './carry.js';
-import { assertPairLayout, pairLayoutSources } from './migrate.js';
+} from '../contexts.js';
+import { activeJson, activeName, loadLayers, withScratch } from '../layers.js';
+import { readScratch } from '../scratch.js';
+import { checkLayer, resolveLayered, writeResolved } from '../resolve.js';
+import { fanOut } from '../fanout.js';
+import { carryScratch } from '../carry.js';
+import { assertPairLayout, pairLayoutSources } from '../migrate.js';
+import { expectedArgs } from './table.js';
+import { load } from './load.js';
+import { report, UNCHANGED } from './outcome.js';
 
 function usage(text) {
   return new Error(`usage: prism context ${text}`);
@@ -25,7 +28,7 @@ function requireContext(kind, name) {
   return context;
 }
 
-// Arity and the kind's value set are validated against the declared table (commands.js)
+// Arity and the kind's value set are validated against the declared table (table.js)
 // before a verb runs; assertKind stays as the store's own invariant, assertName as the
 // file-name rule the table does not express.
 function kindAndName([kind, name]) {
@@ -122,10 +125,10 @@ function requireOnScreen(active, id) {
   if (active.wallpaper.id !== id) throw new Error(`wallpaper ${id} is not on screen`);
 }
 
-// A verb that changes the slots returns changeSlots' { changedKeys, result } for cli.js to
-// report; every other verb emits its own value (one JSON object, or the text) and returns
-// null.
-export async function runContext(sub, rest, { defs, manifests, emit, eprint, json, runner }) {
+// A verb that changes the slots returns changeSlots' { changedKeys, result } for context()
+// to report; every other verb emits its own value (one JSON object, or the text) and
+// returns null.
+async function runContext(sub, rest, { defs, manifests, emit, eprint, json, runner }) {
   switch (sub) {
     case 'list': {
       let listing;
@@ -360,4 +363,17 @@ export async function runContext(sub, rest, { defs, manifests, emit, eprint, jso
     default:
       throw new Error(`prism context ${sub} is declared but not implemented`);
   }
+}
+
+function contextArgs(verb, positionals, options) {
+  if (verb === 'show') return options.look !== undefined ? [...positionals, '--look', options.look] : [...positionals];
+  return expectedArgs(positionals, options);
+}
+
+export async function context({ cmd, positionals, options }, io) {
+  const { defs, manifests } = load();
+  const verb = cmd.path[1];
+  const { emit, eprint, json, runner } = io;
+  const change = await runContext(verb, contextArgs(verb, positionals, options), { defs, manifests, emit, eprint, json, runner });
+  return change === null ? 0 : report(change.result ?? UNCHANGED, io, change.changedKeys);
 }

@@ -203,3 +203,12 @@ export function completionScript(shell) {
   if (shell === 'bash') return `_prism() {\n  local IFS=$'\\n'\n  COMPREPLY=($(PRISM_COMPLETE=bash PRISM_COMPLETE_INDEX=$COMP_CWORD prism -- "\${COMP_WORDS[@]}" 2>/dev/null | cut -f1))\n}\ncomplete -F _prism prism\n`;
   throw new UsageError(`unknown shell ${JSON.stringify(shell)}`);
 }
+
+// The declared table validates the options; the verbs still read the expected-slot
+// pair and `--look` positionally, as the panel sends them.
+export function expectedArgs(positionals, options) {
+  const args = [...positionals];
+  if (options['expect-look'] !== undefined) args.push('--expect-look', options['expect-look']);
+  if (options['expect-wallpaper'] !== undefined) args.push('--expect-wallpaper', options['expect-wallpaper']);
+  return args;
+}

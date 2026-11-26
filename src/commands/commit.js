@@ -1,14 +1,16 @@
 import { isDeepStrictEqual } from 'node:util';
-import { withLock } from './lock.js';
-import { lockPath } from './paths.js';
-import { assertName, readLook, writeLook, writeRuntime, parseExpectedSlots, assertExpectedSlots, readRuntime } from './contexts.js';
-import { loadLayers, loadStore } from './layers.js';
-import { resolveLayered } from './resolve.js';
+import { withLock } from '../lock.js';
+import { lockPath } from '../paths.js';
+import { assertName, readLook, writeLook, writeRuntime, parseExpectedSlots, assertExpectedSlots, readRuntime } from '../contexts.js';
+import { loadLayers, loadStore } from '../layers.js';
+import { resolveLayered } from '../resolve.js';
+import { expectedArgs } from './table.js';
+import { load } from './load.js';
 
 const usage = () => new Error('usage: prism commit base | profile [<name>] | wallpaper <id>');
 
 // Returns { destination, name, keys }: the look written and the scratch keys it took.
-export async function runCommit(args, { defs }) {
+async function runCommit(args, { defs }) {
   const { args: positional, expected } = parseExpectedSlots(args);
   const [destination, ...rest] = positional;
   if (!['base', 'profile', 'wallpaper'].includes(destination)) throw usage();
@@ -63,4 +65,10 @@ export async function runCommit(args, { defs }) {
     committed = { destination, name: destination === 'base' ? null : destination === 'wallpaper' ? id : selected, keys };
   });
   return committed;
+}
+
+export async function commit({ positionals, options }, { emit }) {
+  const { defs } = load();
+  emit(await runCommit(expectedArgs(positionals, options), { defs }), '');
+  return 0;
 }

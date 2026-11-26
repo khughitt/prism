@@ -69,7 +69,7 @@ The panel offers the same edits and keep/reset actions over visible controls.
 
 ## Layout
 
-- `bin/prism` and `src/` — launcher, store, resolution, commands and sink runner.
+- `bin/prism` and `src/` — launcher, store, resolution and sink runner; `src/commands/` holds one module per command group.
 - `defs/` — parameter definitions and the renderer-owned rack pipeline copy.
 - `integrations/` — niri, Kitty, debug backdrop and the Noctalia panel plugin.
 - `resources/profiles/` — starter look snapshots.
