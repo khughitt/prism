@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { loadDefs } from '../src/defs.js';
-import { defsDir } from '../src/paths.js';
+import { loadDefs } from '../../../src/defs.js';
+import { defsDir } from '../../../src/paths.js';
 
 test('shipped presentation is a Glass section, a Focus matrix, and a Ring section', () => {
   const defs = [...loadDefs(defsDir()).values()];
@@ -124,7 +124,7 @@ test('every shipped slider maps one host step to one canonical grid step', () =>
   };
   const luaParams = toLua(params);
   const presentationPath = fileURLToPath(new URL(
-    '../integrations/noctalia-plugin/presentation.luau', import.meta.url,
+    '../../../integrations/noctalia-plugin/presentation.luau', import.meta.url,
   ));
   const script = `
 local Presentation = dofile(${JSON.stringify(presentationPath)})
@@ -176,7 +176,7 @@ model.active.wallpaper = nil
 assert(P.wallpaperHeader(model) == nil)
 `;
   const result = spawnSync('lua', ['-', fileURLToPath(new URL(
-    '../integrations/noctalia-plugin/presentation.luau', import.meta.url,
+    '../../../integrations/noctalia-plugin/presentation.luau', import.meta.url,
   ))], { input: script, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const integration = fileURLToPath(new URL('../integrations/debug-backdrop/', import.meta.url));
+const integration = fileURLToPath(new URL('../../../integrations/debug-backdrop/', import.meta.url));
 const applySource = path.join(integration, 'apply');
 const shellSource = path.join(integration, 'shell.qml');
 const diagnostic = (result) => result.stderr || String(result.error || '');
@@ -23,7 +23,7 @@ function fixture(t, { shell = true } = {}) {
   fs.mkdirSync(bin);
   // apply imports ../../src/sink.js, so the copy needs the same depth below a
   // src it can reach — the real one, so the test cannot drift from it.
-  fs.symlinkSync(fileURLToPath(new URL('../src/', import.meta.url)), path.join(dir, 'src'), 'dir');
+  fs.symlinkSync(fileURLToPath(new URL('../../../src/', import.meta.url)), path.join(dir, 'src'), 'dir');
 
   const apply = path.join(targetIntegration, 'apply');
   const shellPath = path.join(targetIntegration, 'shell.qml');

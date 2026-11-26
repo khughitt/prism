@@ -1,6 +1,6 @@
 // The declared surface: every prism command with its arguments and options. cli.js
 // resolves argv against this table (globals, help, usage errors, value sets) before
-// dispatching, and test/cli-surface.test.js compares it with tools/cli.toml.
+// dispatching, and tests/cli-surface.test.js compares it with tools/cli.toml.
 const KIND = { name: 'kind', value: 'enum', values: ['profile', 'wallpaper'], required: true };
 const NAME = { name: 'name', value: 'string', required: true };
 // A panel action names the slots it was drawn against, so an action from before a

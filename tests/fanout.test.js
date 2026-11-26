@@ -10,7 +10,7 @@ const { fanOut, runApply, selectSinks } = await import('../src/fanout.js');
 const { sinkStatusPath, statusLockPath } = await import('../src/paths.js');
 const { withLock } = await import('../src/lock.js');
 
-const worker = fileURLToPath(new URL('../test-support/fanout-worker.js', import.meta.url));
+const worker = fileURLToPath(new URL('./support/fanout-worker.js', import.meta.url));
 
 function freshState() {
   return process.env.PRISM_STATE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-state-'));

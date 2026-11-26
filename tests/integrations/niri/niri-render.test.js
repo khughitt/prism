@@ -4,14 +4,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parse } from 'yaml';
-import { renderNiriFragment, DRY, loadDry, sourceColors } from '../integrations/niri/render.js';
-import { noctaliaColorsPath, readNoctaliaPalette } from '../integrations/niri/palette.js';
-import { loadDefs } from '../src/defs.js';
-import { defsDir, integrationsDir, stateDir } from '../src/paths.js';
-import { resolveParams } from '../src/resolve.js';
-import { loadManifests } from '../src/manifest.js';
-import { nodeMap } from '../src/nodes.js';
-import { loadPipeline } from '../src/pipeline.js';
+import { renderNiriFragment, DRY, loadDry, sourceColors } from '../../../integrations/niri/render.js';
+import { noctaliaColorsPath, readNoctaliaPalette } from '../../../integrations/niri/palette.js';
+import { loadDefs } from '../../../src/defs.js';
+import { defsDir, integrationsDir, stateDir } from '../../../src/paths.js';
+import { resolveParams } from '../../../src/resolve.js';
+import { loadManifests } from '../../../src/manifest.js';
+import { nodeMap } from '../../../src/nodes.js';
+import { loadPipeline } from '../../../src/pipeline.js';
 
 const resolved = { params: {
   'compositor.gaps': 54,

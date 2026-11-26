@@ -73,7 +73,7 @@ The panel offers the same edits and keep/reset actions over visible controls.
 - `defs/` — parameter definitions and the renderer-owned rack pipeline copy.
 - `integrations/` — niri, Kitty, debug backdrop and the Noctalia panel plugin.
 - `resources/profiles/` — starter look snapshots.
-- `test/`, `test-support/` — tests and supporting workers/reporters.
+- `tests/` — the node suite mirroring `src/` and `integrations/`, with its workers and reporter in `tests/support/`.
 - `docs/` — current public references.
 - `tools/` — vendored shared tooling; see [its maintenance rules](tools/README.md).
 

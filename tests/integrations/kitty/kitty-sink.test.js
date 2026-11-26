@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderKittyConf } from '../integrations/kitty/render.js';
-import { applyToKittySockets, kittySockets, liveCommands } from '../integrations/kitty/live.js';
+import { renderKittyConf } from '../../../integrations/kitty/render.js';
+import { applyToKittySockets, kittySockets, liveCommands } from '../../../integrations/kitty/live.js';
 
 const resolved = { params: {
   'terminal.background.opacity.active': 0.95,

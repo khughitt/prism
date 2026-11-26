@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-const plugin = new URL('../integrations/noctalia-plugin/', import.meta.url);
+const plugin = new URL('../../../integrations/noctalia-plugin/', import.meta.url);
 const readEntry = (name) => readFile(new URL(name, plugin), 'utf8');
 
 test('widget stores its output before toggling the fully qualified panel', async () => {

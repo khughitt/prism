@@ -6,7 +6,7 @@
 // - each skipped test with its reason, so a check that stopped running stays visible;
 // - the run's totals in the spec reporter's words: tools/tt reads the test count from
 //   the `ℹ tests N` line.
-// Lives outside test/ so node's default file glob never runs it as a test file.
+// Its name matches none of node's default test-file patterns, so a bare `node --test` never runs it.
 export default async function* summary(source) {
   for await (const event of source) {
     const { type, data } = event;

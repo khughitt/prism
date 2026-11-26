@@ -128,7 +128,7 @@ delta is mapped to one canonical step, but an identical pointer delta is ambiguo
 Its native dropdown also lacks a Lua-exposed same-option reselect capability;
 use Keep for wallpaper or the CLI. Neither gap is repaired by invented callbacks.
 
-`integrations/noctalia-plugin/contract.test.mjs` drives the real CLI into the actual
+`tests/integrations/noctalia-plugin/contract.test.mjs` drives the real CLI into the actual
 Lua model validator/rendering code. The full suite also runs direct Lua module
 checks. Those checks establish model/queue/render agreement, not fresh physical
 desktop acceptance, multi-version host behavior or a permission to reload a shell.

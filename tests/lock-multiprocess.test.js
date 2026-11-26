@@ -10,7 +10,7 @@ import { withLock } from '../src/lock.js';
 import { loadDefs } from '../src/defs.js';
 import { defsDir } from '../src/paths.js';
 
-const worker = fileURLToPath(new URL('../test-support/lock-worker.js', import.meta.url));
+const worker = fileURLToPath(new URL('./support/lock-worker.js', import.meta.url));
 const dir = () => mkdtempSync(join(tmpdir(), 'familiar-lock-mp-'));
 const DEAD_PID = 0x7fffffff;
 

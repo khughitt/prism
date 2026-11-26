@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { parse as parseYaml } from 'yaml';
 
-const pluginDir = new URL('./', import.meta.url);
+const pluginDir = new URL('../../../integrations/noctalia-plugin/', import.meta.url);
+const encoderPath = fileURLToPath(new URL('./test_encode.lua', import.meta.url));
 
 test('v5 manifest declares the Prism widget and panel only', async () => {
   const parsed = spawnSync('python3', [
@@ -156,7 +157,7 @@ local function collect(tree, found)
   return found
 end
 
-local canonical = dofile(pluginDir .. "test_encode.lua")
+local canonical = dofile(arg[2])
 
 local function inspect(model)
   local rendered
@@ -237,7 +238,7 @@ io.write(encode(reports))
 
 function inspectModels(models) {
   const script = harness.replace('MODELS', () => `{${models.map(luaLiteral).join(',')}}`);
-  const result = spawnSync('lua', ['-', fileURLToPath(pluginDir)], { input: script, encoding: 'utf8' });
+  const result = spawnSync('lua', ['-', fileURLToPath(pluginDir), encoderPath], { input: script, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr || result.stdout);
   return JSON.parse(result.stdout);
 }
@@ -620,7 +621,7 @@ const renderCostCeilings = {
 test('panel render cost on real describe output stays under its recorded ceilings', () => {
   const model = describeStore({});
   const script = costHarness.replace('MODEL', () => luaLiteral(model));
-  const result = spawnSync('lua', ['-', fileURLToPath(pluginDir)], { input: script, encoding: 'utf8' });
+  const result = spawnSync('lua', ['-', fileURLToPath(pluginDir), encoderPath], { input: script, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr || result.stdout);
   const counts = JSON.parse(result.stdout);
   console.log('panel render cost (Lua calls):', counts);

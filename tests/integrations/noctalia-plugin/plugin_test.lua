@@ -1,7 +1,9 @@
+-- One local for both directories: the main chunk sits at Lua's 200-local limit.
 local here = (arg[0]:match("(.*/)") or "")
-local Presentation = dofile(here .. "presentation.luau")
-local Queue = dofile(here .. "queue.luau")
-local Shell = dofile(here .. "shell.luau")
+here = { test = here, plugin = here .. "../../../integrations/noctalia-plugin/" }
+local Presentation = dofile(here.plugin .. "presentation.luau")
+local Queue = dofile(here.plugin .. "queue.luau")
+local Shell = dofile(here.plugin .. "shell.luau")
 
 local function equal(actual, expected, message)
   if type(actual) ~= type(expected) then
@@ -16,7 +18,7 @@ local function equal(actual, expected, message)
 end
 
 ;(function()
-  local fixture = loadfile(here .. "test_encode.lua")
+  local fixture = loadfile(here.test .. "test_encode.lua")
   assert(fixture, "shared digest encoder fixture is missing")
   local encode = fixture()
   equal(encode({ z = 0.1, b = { z = false, a = 1 }, a = "quoted" }),
@@ -391,7 +393,7 @@ function host.describeOk()
   host.serial = host.serial + 1
   return { exitCode = 0, stdout = '{"serial":' .. host.serial .. '}' }
 end
-host.encode = dofile(here .. "test_encode.lua")
+host.encode = dofile(here.test .. "test_encode.lua")
 
 -- The host decodes fresh tables on every describe; most tests hand back the one
 -- model they mutate, and the ones that need the host's behaviour set copies.
@@ -438,7 +440,7 @@ noctalia = {
 package.loaded["./presentation.luau"] = Presentation
 package.loaded["./queue.luau"] = Queue
 package.loaded["./shell.luau"] = Shell
-package.loaded["./retain.luau"] = dofile(here .. "retain.luau")
+package.loaded["./retain.luau"] = dofile(here.plugin .. "retain.luau")
 
 ;(function()
   -- Retain hands back the stored node while the signature holds, rebuilds when
@@ -463,7 +465,7 @@ package.loaded["./retain.luau"] = dofile(here .. "retain.luau")
   Retain.clear(memo)
   equal(next(memo.entries), nil)
 end)()
-dofile(here .. "panel.luau")
+dofile(here.plugin .. "panel.luau")
 
 onOpen({})
 equal(rendered.kind, "scroll")
@@ -674,7 +676,7 @@ equal(saturationLight.props.color, "on_surface_variant")
 -- bypass has no consumer, even while both mix cells remain available.
 local noiseBypass = model.params[13]
 noiseBypass.effectiveDrag = nil
-dofile(here .. "panel.luau")
+dofile(here.plugin .. "panel.luau")
 onOpen({})
 described(host.describeOk())
 local unavailableLight = light("noise")
@@ -688,7 +690,7 @@ assert(unavailableLabels["Unavailable"], "a collapsed card reports its unavailab
 -- hint says where the value comes from.
 noiseBypass.effectiveDrag, noiseBypass.layer, noiseBypass.held = "release", "wallpaper", { "wallpaper" }
 model.active = { wallpaper = { id = "f8eb0556", path = "/pics/Deep Field.jpg" } }
-dofile(here .. "panel.luau")
+dofile(here.plugin .. "panel.luau")
 onOpen({})
 described(host.describeOk())
 equal(light("noise").props.opacity, 1.0, "nothing is shadowed any more")
@@ -705,7 +707,7 @@ model.active = {}
 -- Clicking a light flips the bypass key with a plain set, whatever the layer.
 -- The stub host never completes a write, so the reset above left an unset in
 -- flight and anything enqueued now would only wait behind it: start clean.
-dofile(here .. "panel.luau")
+dofile(here.plugin .. "panel.luau")
 onOpen({})
 described(host.describeOk())
 local commandsBeforeLight = #commands
@@ -720,7 +722,7 @@ for _, param in ipairs(model.params) do
   if param.key == "glass.bypass.backdrop" then param.value, param.layer = true, "base" end
   if param.key == "glass.bypass.saturation" then param.value, param.layer = false, "default" end
 end
-dofile(here .. "panel.luau")
+dofile(here.plugin .. "panel.luau")
 onOpen({})
 described(host.describeOk())
 local _, silencedLight = light("saturation")
@@ -730,7 +732,7 @@ for _, param in ipairs(model.params) do
   if param.key == "glass.bypass.backdrop" then param.value, param.layer = false, "default" end
   if param.key == "glass.bypass.saturation" then param.value, param.layer = true, "base" end
 end
-dofile(here .. "panel.luau")
+dofile(here.plugin .. "panel.luau")
 onOpen({})
 described(host.describeOk())
 
@@ -812,7 +814,7 @@ assert(extraSliders["extra.dim:slider"] and extraSliders["extra.inactive.dim:sli
 -- A model without a rack is a contract error, named.
 local savedRack = model.rack
 model.rack = nil
-dofile(here .. "panel.luau")
+dofile(here.plugin .. "panel.luau")
 onOpen({})
 described(host.describeOk())
 local errorLabel = collect(rendered, "label")[1]
@@ -835,7 +837,7 @@ for _, param in ipairs(model.params) do
 end
 for index, value in ipairs(noise.values) do
   noise.value, noise.layer = "fine", "default"
-  dofile(here .. "panel.luau")
+  dofile(here.plugin .. "panel.luau")
   onOpen({})
   described(host.describeOk())
   chevron("noise").props.onClick()
@@ -846,7 +848,7 @@ for index, value in ipairs(noise.values) do
 end
 
 noise.values = nil
-dofile(here .. "panel.luau")
+dofile(here.plugin .. "panel.luau")
 onOpen({})
 described(host.describeOk())
 local missingValuesError = false
@@ -1033,7 +1035,7 @@ end
 
 local function renderModel(next)
   model = next
-  dofile(here .. "panel.luau")
+  dofile(here.plugin .. "panel.luau")
   onOpen({})
   described(host.describeOk())
   return rendered
@@ -2407,7 +2409,7 @@ end)()
   -- for reopen without reviving the closed panel's frame ticks.
   model = layeredModel()
   model.params[3].value = 1.8
-  dofile(here .. "panel.luau")
+  dofile(here.plugin .. "panel.luau")
   onOpen({})
   onClose()
   host.renders = 0

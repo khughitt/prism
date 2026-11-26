@@ -6,10 +6,10 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const prismBin = fileURLToPath(new URL('../bin/prism', import.meta.url));
-const integrations = fileURLToPath(new URL('../integrations/', import.meta.url));
+const prismBin = fileURLToPath(new URL('../../../bin/prism', import.meta.url));
+const integrations = fileURLToPath(new URL('../../../integrations/', import.meta.url));
 
-const applyBin = fileURLToPath(new URL('../integrations/niri/apply', import.meta.url));
+const applyBin = fileURLToPath(new URL('../../../integrations/niri/apply', import.meta.url));
 
 // The reason niri gives for rejecting a config is the only thing that tells an
 // operator which value to correct, so it has to survive the whole path from the
@@ -201,14 +201,14 @@ test('the recorded sink failure names the value niri rejected', async (t) => {
   const restoreState = process.env.PRISM_STATE_DIR;
   process.env.PRISM_STATE_DIR = state;
   t.after(() => { process.env.PRISM_STATE_DIR = restoreState; });
-  const { fanOut, runApply } = await import('../src/fanout.js');
-  const { sinkStatusPath, resolvedPath } = await import('../src/paths.js');
+  const { fanOut, runApply } = await import('../../../src/fanout.js');
+  const { sinkStatusPath, resolvedPath } = await import('../../../src/paths.js');
   // fan-out hands the sink resolvedPath(), not an arbitrary file.
   fs.copyFileSync(path.join(dir, 'resolved.json'), resolvedPath());
 
   const manifest = {
     sink: 'niri',
-    dir: fileURLToPath(new URL('../integrations/niri', import.meta.url)),
+    dir: fileURLToPath(new URL('../../../integrations/niri', import.meta.url)),
     binds: [{ param: 'glass.attenuationDistance', liveness: 'reload' }],
     generates: ['prism.kdl'],
   };
@@ -248,7 +248,7 @@ test('the recorded sink failure names the value niri rejected', async (t) => {
 // statement of the cause.
 test('probe-material names niri-material and what is installed', (t) => {
   const { dir } = fixture(t);
-  const probe = fileURLToPath(new URL('../integrations/niri/probe-material', import.meta.url));
+  const probe = fileURLToPath(new URL('../../../integrations/niri/probe-material', import.meta.url));
 
   const result = spawnSync(probe, [], {
     encoding: 'utf8',
@@ -271,7 +271,7 @@ test('probe-material names niri-material and what is installed', (t) => {
 // fails, so the probe is the fragment the sink writes, rendered from the same code.
 for (const property of ['type=', 'iridescence', 'aurora', 'bevel-profile', 'reflection', 'edge-highlight', 'accent-tint']) test(`probe-material rejects a build too old for ${property}`, (t) => {
   const { dir } = fixture(t);
-  const probe = fileURLToPath(new URL('../integrations/niri/probe-material', import.meta.url));
+  const probe = fileURLToPath(new URL('../../../integrations/niri/probe-material', import.meta.url));
 
   const result = spawnSync(probe, [], {
     encoding: 'utf8',
@@ -289,7 +289,7 @@ for (const property of ['type=', 'iridescence', 'aurora', 'bevel-profile', 'refl
 
 test('probe-material succeeds against a niri that accepts the node', (t) => {
   const { dir } = fixture(t);
-  const probe = fileURLToPath(new URL('../integrations/niri/probe-material', import.meta.url));
+  const probe = fileURLToPath(new URL('../../../integrations/niri/probe-material', import.meta.url));
 
   const result = spawnSync(probe, [], {
     encoding: 'utf8',
@@ -305,7 +305,7 @@ test('probe-material succeeds against a niri that accepts the node', (t) => {
 // never be removed.
 test('a hanging niri is killed by the probe and leaves nothing behind', (t) => {
   const { dir } = fixture(t);
-  const probe = fileURLToPath(new URL('../integrations/niri/probe-material', import.meta.url));
+  const probe = fileURLToPath(new URL('../../../integrations/niri/probe-material', import.meta.url));
   const pidFile = path.join(dir, 'niri.pid');
   const tmp = path.join(dir, 'probe-tmp');
   fs.mkdirSync(tmp);

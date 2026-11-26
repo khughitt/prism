@@ -5,9 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { readNoctaliaPalette } from '../integrations/niri/palette.js';
+import { readNoctaliaPalette } from '../../../integrations/niri/palette.js';
 
-const template = fileURLToPath(new URL('../integrations/niri/noctalia-palette.template', import.meta.url));
+const template = fileURLToPath(new URL('../../../integrations/niri/noctalia-palette.template', import.meta.url));
 
 function hasNoctalia() {
   try { execFileSync('noctalia', ['--version'], { stdio: 'pipe' }); return true; } catch { return false; }

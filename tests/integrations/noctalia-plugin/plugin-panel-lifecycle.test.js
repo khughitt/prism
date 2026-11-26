@@ -3,14 +3,15 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-const pluginDir = fileURLToPath(new URL('../integrations/noctalia-plugin/', import.meta.url));
+const pluginDir = fileURLToPath(new URL('../../../integrations/noctalia-plugin/', import.meta.url));
+const encoderPath = fileURLToPath(new URL('./test_encode.lua', import.meta.url));
 
 test('slider reconciliation leaves no drag while later real changes still work', () => {
   const script = String.raw`
 local pluginDir = arg[1]
 local hostEpsilon = 0.0001
 
-local canonical = dofile(pluginDir .. "test_encode.lua")
+local canonical = dofile(arg[2])
 
 local function newHost()
   local host = {
@@ -460,7 +461,7 @@ assertPending(saving); saving.complete(2); assertPending(saving)
 saving.pairModel("Saved", 100, 0.1, false); saving.complete(3)
 assert(saving.find("button", "glyph", "device-floppy").props.enabled ~= false)
 `;
-  const result = spawnSync('lua', ['-', `${pluginDir}/`], { input: script, encoding: 'utf8' });
+  const result = spawnSync('lua', ['-', `${pluginDir}/`, encoderPath], { input: script, encoding: 'utf8' });
 
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });

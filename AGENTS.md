@@ -15,7 +15,7 @@ just, Python 3.11 or newer, bash and zsh on PATH.
 ## Gates
 
 - `just test-one <args>` runs `node --test` on what you name: test files
-  (`just test-one test/cli.test.js`), narrowed by `--test-name-pattern=<regex>` given
+  (`just test-one tests/cli.test.js`), narrowed by `--test-name-pattern=<regex>` given
   before them (node reads anything after the first file as another file pattern, and
   drops one that matches nothing without a word). `just test-plugin-lua` runs the
   standalone Lua plugin checks as a focused subsystem route.
@@ -47,15 +47,15 @@ just, Python 3.11 or newer, bash and zsh on PATH.
   palette test because it does not install Noctalia; report that skip explicitly.
 - `just docs` regenerates the identity regions of README.md and AGENTS.md after an
   `identity.toml` edit.
-- `test/pipeline-contract.test.js` compares `defs/rack/pipeline.json` byte for byte
+- `tests/pipeline-contract.test.js` compares `defs/rack/pipeline.json` byte for byte
   with the copy in the niri-material checkout (`NIRI_MATERIAL_DIR`, or the registered
   `material` project), so a schema change on either side alone fails it. Hosted CI
   supplies a separate sparse renderer checkout pinned to
   [6ac3c7b](https://github.com/khughitt/niri-material/commit/6ac3c7b6cff1463d000efcabcbf29f2b315a49d1).
   This compares a fixed renderer revision; update the pin when changing the schema.
   The hosted renderer comparison must execute rather than skip.
-  `test/pipeline-interactions.test.js` fails while the generated block of
-  `docs/definitions.md` is stale; `PRISM_DOCS_UPDATE=1 just test-one test/pipeline-interactions.test.js`
+  `tests/pipeline-interactions.test.js` fails while the generated block of
+  `docs/definitions.md` is stale; `PRISM_DOCS_UPDATE=1 just test-one tests/pipeline-interactions.test.js`
   rewrites it.
 
 ## Layout
@@ -68,8 +68,9 @@ just, Python 3.11 or newer, bash and zsh on PATH.
   with its `manifest.yaml`, and `integrations/noctalia-plugin/`, the Noctalia v5 panel
   plugin.
 - `resources/profiles/` — the starter profiles.
-- `test/`, `test-support/` — the node suite and its workers and reporter; the plugin's
-  Lua checks sit beside it in `integrations/noctalia-plugin/`.
+- `tests/` — the node suite mirroring `src/` and `integrations/` (the plugin's Lua
+  checks in `tests/integrations/noctalia-plugin/`), with its workers and reporter in
+  `tests/support/`.
 - `tools/` — files vendored from ops (never edit them in place; see
   `tools/README.md`).
 - `docs/` — current public references. New specs, plans, briefs and handoffs go
@@ -79,4 +80,4 @@ just, Python 3.11 or newer, bash and zsh on PATH.
 
 - A change to prism's command surface is a change to ops's `cli.toml` first, then
   `vendored adopt` here: `tools/cli.toml` and `tools/cli_surface.py` are byte copies,
-  and `test/cli-surface.test.js` fails while `src/commands.js` and the table disagree.
+  and `tests/cli-surface.test.js` fails while `src/commands.js` and the table disagree.
