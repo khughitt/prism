@@ -27,13 +27,14 @@ function fixture(t, { policy = false, refs = 'refs/heads/*' } = {}) {
     fs.symlinkSync(executable(name), path.join(bin, name));
   }
   const markers = path.join(dir, 'markers.jsonl'), log = path.join(dir, 'tt.jsonl');
-  const env = ({ force = false, hosted = false, hygieneExit = 0, suiteExit = 0, keepalive = 60 } = {}) => {
+  const env = ({ force = false, hosted = false, hygieneExit = 0, codeExit = 0, suiteExit = 0, keepalive = 60 } = {}) => {
     const result = {
       PATH: bin, HOME: home, USER: 'fixture',
       XDG_CONFIG_HOME: path.join(home, 'config'), XDG_STATE_HOME: path.join(home, 'state'),
       GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
       TT_LOG: log, PROBE_MARKERS: markers,
-      PROBE_HYGIENE_EXIT: String(hygieneExit), PROBE_SUITE_EXIT: String(suiteExit),
+      PROBE_HYGIENE_EXIT: String(hygieneExit), PROBE_CODE_EXIT: String(codeExit),
+      PROBE_SUITE_EXIT: String(suiteExit),
       PROBE_KEEPALIVE: String(keepalive),
     };
     if (force) result.TT_FORCE = '1';
@@ -56,8 +57,8 @@ function fixture(t, { policy = false, refs = 'refs/heads/*' } = {}) {
   fs.copyFileSync(path.join(root, '.githooks/pre-push'), path.join(repo, '.githooks/pre-push'));
   let justfile = fs.readFileSync(path.join(root, 'justfile'), 'utf8');
   for (const [key, value] of Object.entries({
-    fast_cmd: 'probe suite', test_cmd: 'probe suite', check_cmd: 'probe hygiene',
-    one_cmd: 'probe focused', ci_suite_refs: refs,
+    fast_cmd: 'probe suite', test_cmd: 'probe suite', check_hygiene_cmd: 'probe hygiene',
+    check_code_cmd: 'probe code', one_cmd: 'probe focused', ci_suite_refs: refs,
   })) {
     const pattern = new RegExp(`^${key} := .*`, 'gm');
     assert.equal([...justfile.matchAll(pattern)].length, 1, `one assignment for ${key}`);
@@ -65,13 +66,13 @@ function fixture(t, { policy = false, refs = 'refs/heads/*' } = {}) {
   }
   fs.writeFileSync(path.join(repo, 'justfile'), justfile);
   if (policy !== null) fs.writeFileSync(path.join(repo, '.tt.toml'),
-    `automatic_broad = ${policy}\nbroad_targets = ["test", "test-fast"]\n`);
+    fs.readFileSync(path.join(root, '.tt.toml'), 'utf8').replace('automatic_broad = false', `automatic_broad = ${policy}`));
   fs.writeFileSync(path.join(bin, 'probe'), `#!/usr/bin/env python3
 import json, os, sys
 role = sys.argv[1]
 with open(os.environ['PROBE_MARKERS'], 'a') as f:
     f.write(json.dumps({'role': role, 'args': sys.argv[2:], 'stdin': sys.stdin.read()}) + '\\n')
-sys.exit(int(os.environ['PROBE_HYGIENE_EXIT'] if role == 'hygiene' else os.environ['PROBE_SUITE_EXIT']))
+sys.exit(int(os.environ.get(f'PROBE_{role.upper()}_EXIT', '0')))
 `, { mode: 0o755 });
   fs.writeFileSync(path.join(bin, 'npm'), '#!/bin/sh\nexec probe lua "$@"\n', { mode: 0o755 });
   fs.writeFileSync(path.join(bin, 'ssh'), '#!/bin/sh\nprintf "serveraliveinterval %s\\n" "$PROBE_KEEPALIVE"\n', { mode: 0o755 });
@@ -85,22 +86,23 @@ sys.exit(int(os.environ['PROBE_HYGIENE_EXIT'] if role == 'hygiene' else os.envir
 }
 
 for (const [hook, broad] of [['hook-pre-push', 'test'], ['hook-pre-push-fast', 'test-fast']]) {
-  test(`${hook} times hygiene separately from the enabled suite`, (t) => {
+  test(`${hook} times hygiene, type checking and the enabled suite separately`, (t) => {
     const f = fixture(t, { policy: true });
     const r = f.run([hook]);
     assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(f.markers().map((m) => m.role), ['hygiene', 'suite']);
-    assert.deepEqual(f.rows().map((r) => r.target), [hook, broad]);
+    assert.deepEqual(f.markers().map((m) => m.role), ['hygiene', 'code', 'suite']);
+    assert.deepEqual(f.rows().map((r) => r.target), [hook, 'check-code', broad]);
   });
   test(`${hook} keeps hygiene when broad work is disabled`, (t) => {
     const f = fixture(t);
     const r = f.run([hook]);
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(f.markers().map((m) => m.role), ['hygiene']);
-    assert.deepEqual(f.rows().map((r) => r.target), [hook, broad]);
-    const skipped = f.rows()[1];
-    assert.equal(skipped.execution, 'skipped');
-    for (const key of ['exit', 'tests', 'selection', 'slowest']) assert.equal(skipped[key], null);
+    assert.deepEqual(f.rows().map((r) => r.target), [hook, 'check-code', broad]);
+    for (const skipped of f.rows().slice(1)) {
+      assert.equal(skipped.execution, 'skipped');
+      for (const key of ['exit', 'tests', 'selection', 'slowest']) assert.equal(skipped[key], null);
+    }
   });
   test(`${hook} stops on hygiene failure`, (t) => {
     const f = fixture(t);
@@ -111,6 +113,15 @@ for (const [hook, broad] of [['hook-pre-push', 'test'], ['hook-pre-push-fast', '
     assert.equal(f.rows()[0].exit, 7);
   });
 }
+
+test('forcing check runs type checking and propagates its failure', (t) => {
+  const f = fixture(t);
+  const r = f.run(['check'], { force: true, codeExit: 7 });
+  assert.notEqual(r.status, 0);
+  assert.deepEqual(f.markers().map((m) => m.role), ['hygiene', 'code']);
+  assert.deepEqual(f.rows().map((r) => r.target), ['check-hygiene', 'check-code']);
+  assert.equal(f.rows()[1].exit, 7);
+});
 
 test('test-one forwards literal arguments while policy is off', (t) => {
   const f = fixture(t);
@@ -188,7 +199,7 @@ function allBranches(w) {
     && !['branches-ignore', 'paths', 'paths-ignore'].some((k) => k in push);
 }
 
-test('CI covers every branch once and forces the complete suite', () => {
+test('CI covers every branch once and forces the type check and complete suite', () => {
   const w = workflow();
   assert.ok(allBranches(w), 'push includes nested branches without filtering');
   assert.ok('workflow_dispatch' in w.on);
@@ -200,6 +211,10 @@ test('CI covers every branch once and forces the complete suite', () => {
     s.run?.split('\n').some((line) => line.trim() === 'just test')));
   assert.ok(job, 'a job actually invokes the full test front door');
   assert.equal(job.env.TT_FORCE, '1');
+  const typeCheck = job.steps.find((s) => s.run?.trim() === 'just check-code');
+  assert.ok(typeCheck, 'the job invokes the type-check front door');
+  assert.equal(typeCheck.if, undefined);
+  assert.ok(!typeCheck['continue-on-error']);
   const suite = job.steps.find((s) => s.run?.split('\n').some((line) => line.trim() === 'just test'));
   assert.equal(suite.if, undefined);
   assert.ok(!suite['continue-on-error']);

@@ -12,5 +12,9 @@
     "test:node": "node --test --test-reporter=dot --test-reporter-destination=stdout --test-reporter=./tests/support/summary-reporter.mjs --test-reporter-destination=stdout",
     "test:plugin-lua": "command -v lua >/dev/null || { echo 'lua is required for the Noctalia plugin tests' >&2; exit 127; }; lua tests/integrations/noctalia-plugin/plugin_test.lua"
   },
-  "dependencies": { "yaml": "^2.4.0" }
+  "dependencies": { "yaml": "^2.4.0" },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "typescript": "7.0.2"
+  }
 }

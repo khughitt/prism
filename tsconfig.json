@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "module": "node20",
+    "target": "es2022",
+    "lib": ["es2022"],
+    "types": ["node"],
+    // The persisted store and render shapes still need nullability annotations.
+    // Enable strictNullChecks next once those shapes are typed.
+    "strict": false,
+    "noImplicitThis": true,
+    "strictBindCallApply": true,
+    "strictFunctionTypes": true
+  },
+  // tests/ is outside the initial application check. Type its fixtures, negative
+  // tests, and support scripts in prism-73e9fb.
+  "include": ["src/**/*.js", "integrations/**/*.js"]
+}

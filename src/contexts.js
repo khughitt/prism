@@ -5,6 +5,9 @@ import { parse, stringify } from 'yaml';
 import { activePath, contextsDir, valuesPath } from './paths.js';
 import { readJson, writeJsonAtomic } from './store.js';
 
+/** @typedef {{profile?: string, wallpaper?: {id: string, path: string}}} ActiveSlots */
+/** @typedef {{profile: string | null, wallpaper: string | null}} ExpectedSlots */
+
 // Resolution order of the context kinds, lowest first. Base sits below all of
 // them and scratch above; the look is base then profile, and the deltas ride
 // on top of the look; see docs/store.md for records and transitions.
@@ -62,6 +65,10 @@ export function parseExpectedSlots(args) {
   return { args: args.slice(0, first), expected: { profile, wallpaper: id } };
 }
 
+/**
+ * @param {ActiveSlots} active
+ * @param {ExpectedSlots | null} expected
+ */
 export function assertExpectedSlots(active, expected) {
   if (expected === null) return;
   if ((active.profile ?? null) !== expected.profile) throw new Error('expected look slot is stale');
@@ -98,6 +105,7 @@ export function readActive() {
   return readRuntime().active;
 }
 
+/** @param {ActiveSlots} active */
 export function writeActive(active) {
   writeRuntime({ active, scratch: readRuntime().scratch });
 }
@@ -216,6 +224,7 @@ export function validateRuntimeRecord(record) {
   }
   const scratch = Object.hasOwn(record, '_scratch') ? record._scratch : {};
   validateValues(scratch, '_scratch');
+  /** @type {ActiveSlots} */
   const active = { ...(record.profile === undefined ? {} : { profile: record.profile }),
     ...(record.wallpaper === undefined ? {} : { wallpaper: record.wallpaper }) };
   return { active, scratch };

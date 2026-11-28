@@ -15,7 +15,7 @@ set positional-arguments
 
 tt := "python3 tools/tt"
 
-# The three commands, each written once, so a hook can never drift from the gate it
+# The commands are written once, so a hook can never drift from the gate it
 # stands in for. `npm test` rather than the runner directly: package.json stays the one
 # definition of what the suite is, and its reporters (dot progress, failures in full, one
 # summary) keep a passing run to a few lines. --silent drops npm's own banners.
@@ -25,18 +25,15 @@ tt := "python3 tools/tt"
 # report showing the two targets with equal durations is the truth, not a gap to close.
 fast_cmd := "npm test --silent"
 test_cmd := "npm test --silent"
-# No formatter, linter, or typechecker in this project. tools/ops-check and tools/ops-docs
-# are vendored from ops (see tools/README.md): shared hygiene, then the guides against
-# identity.toml; `tasks check` last.
-check_cmd := "python3 tools/ops-check && python3 tools/ops-docs check && tasks check"
+# tools/ops-check and tools/ops-docs are vendored from ops (see tools/README.md).
+check_hygiene_cmd := "python3 tools/ops-check && python3 tools/ops-docs check && tasks check"
+check_code_cmd := "npx --no-install tsc --noEmit"
 
 # Staged paths that cannot change the code checks' verdict: a commit staging only these
 # runs docs_check_cmd instead of check_cmd. definitions.md stays outside the explicit
 # list because the suite reads and verifies its generated interaction block.
 docs_paths := "README.md AGENTS.md CLAUDE.md identity.toml docs/usage.md docs/store.md docs/desktop.md docs/noctalia-plugin.md"
-# check_cmd holds no code checks yet, so the docs path runs the same command; the hook
-# still records it under its own target.
-docs_check_cmd := check_cmd
+docs_check_cmd := check_hygiene_cmd
 
 # Remote refs whose pushes have qualified full-suite CI, including nested branches.
 ci_suite_refs := "refs/heads/*"
@@ -70,9 +67,14 @@ test-full:
 test-plugin-lua:
     {{tt}} test-plugin-lua -- npm run --silent test:plugin-lua
 
-# Seconds, not minutes.
-check:
-    {{tt}} check -- sh -c '{{check_cmd}}'
+# Mandatory hygiene and policy-controlled type checking.
+check: check-hygiene check-code
+
+check-hygiene:
+    {{tt}} check-hygiene -- sh -c '{{check_hygiene_cmd}}'
+
+check-code:
+    {{tt}} check-code -- sh -c '{{check_code_cmd}}'
 
 gate: check test
 
@@ -82,7 +84,8 @@ docs:
 
 # What the pre-commit hook runs: `check`'s command under its own hook target.
 hook-pre-commit:
-    {{tt}} hook-pre-commit -- sh -c '{{check_cmd}}'
+    {{tt}} hook-pre-commit -- sh -c '{{check_hygiene_cmd}}'
+    just check-code
 
 # What the pre-commit hook runs when every staged path is in docs_paths.
 hook-pre-commit-docs:
@@ -90,10 +93,12 @@ hook-pre-commit-docs:
 
 # Time mandatory hygiene once; the broad child records its own execution or skip.
 hook-pre-push:
-    {{tt}} hook-pre-push -- sh -c '{{check_cmd}}'
+    {{tt}} hook-pre-push -- sh -c '{{check_hygiene_cmd}}'
+    just check-code
     just test
 
 # What the pre-push hook runs when CI runs the full suite for every pushed ref.
 hook-pre-push-fast:
-    {{tt}} hook-pre-push-fast -- sh -c '{{check_cmd}}'
+    {{tt}} hook-pre-push-fast -- sh -c '{{check_hygiene_cmd}}'
+    just check-code
     just test-fast

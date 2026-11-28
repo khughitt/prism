@@ -18,6 +18,17 @@ import { expectedArgs } from './table.js';
 import { load } from './load.js';
 import { report, UNCHANGED } from './outcome.js';
 
+/** @typedef {import('../contexts.js').ActiveSlots} ActiveSlots */
+/** @typedef {import('../contexts.js').ExpectedSlots} ExpectedSlots */
+/**
+ * @typedef {object} SlotChangeOptions
+ * @property {(active: ActiveSlots) => boolean} [commit]
+ * @property {'wallpaper' | 'select-profile' | 'delete-profile' | 'delete-wallpaper'} [intent]
+ * @property {{kind: 'wallpaper', name: string} | null} [without]
+ * @property {boolean} [slotBeforeCommit]
+ * @property {ExpectedSlots | null} [expected]
+ */
+
 function usage(text) {
   return new Error(`usage: prism context ${text}`);
 }
@@ -41,6 +52,11 @@ function kindAndName([kind, name]) {
 // outcome or null when nothing reached the bus.
 // Resolve and validate both sides before mutation. Only a named outgoing look
 // can fail during explicit selection/recovery; base and scratch never share that catch.
+/**
+ * @param {ReturnType<typeof load> & Pick<Parameters<typeof fanOut>[0], 'runner'>} context
+ * @param {(active: ActiveSlots) => ActiveSlots} mutate
+ * @param {SlotChangeOptions} [options]
+ */
 async function changeSlots({ defs, manifests, runner }, mutate,
   { commit = () => false, intent = 'wallpaper', without = null, slotBeforeCommit = false, expected = null } = {}) {
   let outcome = null;

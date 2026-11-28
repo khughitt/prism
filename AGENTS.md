@@ -9,9 +9,9 @@ Code follows `tools/code-organization.md`.
 
 ## Setup
 
-`npm ci` after `git worktree add`: the suite imports `yaml` from `node_modules`, so a
-suite that fails before it is an unhydrated tree. Development checks also need Lua,
-just, Python 3.11 or newer, bash and zsh on PATH.
+Run `npm ci` after `git worktree add` to install `yaml`, TypeScript, and the Node
+type declarations. Development checks also need Lua, just, Python 3.11 or newer,
+bash and zsh on PATH.
 
 ## Gates
 
@@ -22,22 +22,23 @@ just, Python 3.11 or newer, bash and zsh on PATH.
   standalone Lua plugin checks as a focused subsystem route.
 - `just test` and `just test-fast` both invoke the complete package suite, including
   the real CLI/plugin contract and standalone Lua checks; there is no affected-only
-  broad selector. The invoking code Git root's .tt.toml controls these two broad
-  targets. The policy sets automatic_broad false: local broad requests record a
-  policy skip while focused checks and mandatory hygiene still run. A skip is
-  never a passing test run.
+  broad selector. The checkout's `.tt.toml` opts out of routine local runs of
+  `test`, `test-fast`, and `check-code`. Focused checks and mandatory hygiene still
+  run. A policy skip supplies no verification evidence.
   `just test-full` (or `TT_FORCE=1 just test`) deliberately runs the full suite.
 - Every timed recipe records through `tools/tt` for the cross-project audit
   ([ops tooling](https://github.com/khughitt/ops/blob/main/docs/tooling.md)).
-  `just check` is the pre-commit gate: `tools/ops-check`, `tools/ops-docs check` (the
-  guides against `identity.toml`), then `tasks check`. `just gate` is the pre-push one.
+  `just check` runs mandatory hygiene (`tools/ops-check`, `tools/ops-docs check`,
+  and `tasks check`) and requests the application JavaScript type check. Run
+  `TT_FORCE=1 just check-code` to force the compiler locally. `just gate` also
+  requests the full suite.
   Install the hooks in a fresh clone with `git config core.hooksPath .githooks`.
   Push hooks time mandatory hygiene separately from their broad child, so those
   hook timings cannot be compared to the old combined hook/suite durations.
 - `.github/workflows/ci.yml` runs one qualified standard Linux job on every branch push
   (including nested names) and manual dispatch, with per-ref cancellation and
   explicit TT_FORCE=1. It has no duplicate PR trigger. It runs portable ops-check
-  and ops-docs, then the complete suite. Private detached tasks check and the
+  and ops-docs, then `just check-code` and the complete suite. Private detached tasks check and the
   registry-dependent parts of hygiene stay local. ci_suite_refs declares refs/heads/*
   on origin, including nested branches. Tags and other remotes are uncovered and
   warn under policy-off; cancelled or absent runs leave their revision unverified.
