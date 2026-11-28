@@ -29,9 +29,9 @@ test_cmd := "npm test --silent"
 check_hygiene_cmd := "python3 tools/ops-check && python3 tools/ops-docs check && tasks check"
 check_code_cmd := "npx --no-install tsc --noEmit"
 
-# Staged paths that cannot change the code checks' verdict: a commit staging only these
-# runs docs_check_cmd instead of check_cmd. definitions.md stays outside the explicit
-# list because the suite reads and verifies its generated interaction block.
+# A commit staging only these paths runs hygiene alone. The ordinary hook also
+# requests check-code. definitions.md stays outside the list because the suite
+# verifies its generated interaction block.
 docs_paths := "README.md AGENTS.md CLAUDE.md identity.toml docs/usage.md docs/store.md docs/desktop.md docs/noctalia-plugin.md"
 docs_check_cmd := check_hygiene_cmd
 
