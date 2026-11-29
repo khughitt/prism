@@ -67,7 +67,7 @@ test-full:
 test-plugin-lua:
     {{tt}} test-plugin-lua -- npm run --silent test:plugin-lua
 
-# Mandatory hygiene and policy-controlled type checking.
+# Mandatory hygiene and type checking.
 check: check-hygiene check-code
 
 check-hygiene:
