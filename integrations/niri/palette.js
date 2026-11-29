@@ -9,12 +9,16 @@ export function noctaliaColorsPath() {
   return process.env.PRISM_NOCTALIA_COLORS ?? path.join(stateDir(), 'noctalia-palette.json');
 }
 
+export const REMEDIES = {
+  tint: "run 'noctalia msg templates-apply', verify primary and surface, then rerun 'prism apply niri'; see the README for direct wallpaper refresh or select manual or familiar tint",
+  remap: "run 'noctalia msg templates-apply', verify surface, surface_container and outline_variant, then rerun 'prism apply niri', or turn the shell remap off with 'prism set shell.remap false'",
+  ring: "run 'noctalia msg templates-apply', verify primary, then rerun 'prism apply niri' or select the ring's manual Color source",
+};
+
 // Read once and validate only the fields the enabled consumers need.
 // A missing palette is allowed only when the ring is its sole consumer.
 export function readNoctaliaPalette(file, requiredFields, consumer = 'ring') {
-  const remedy = consumer === 'tint'
-    ? "run 'noctalia msg templates-apply', verify primary and surface, then rerun 'prism apply niri'; see the README for direct wallpaper refresh or select manual or familiar tint"
-    : "run 'noctalia msg templates-apply', verify primary, then rerun 'prism apply niri' or select the ring's manual Color source";
+  const remedy = REMEDIES[consumer];
   let text;
   try {
     text = fs.readFileSync(file, 'utf8');

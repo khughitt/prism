@@ -4,8 +4,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { effectivePath, generatedPath } from '../../src/paths.js';
 import { sinkMain } from '../../src/sink.js';
-import { renderNiriFragment, sourceColors } from './render.js';
-import { noctaliaColorsPath, readNoctaliaPalette } from './palette.js';
+import { renderNiriFragment, shellRemap, shellRemapWanted, sourceColors } from './render.js';
+import { noctaliaColorsPath, readNoctaliaPalette, REMEDIES } from './palette.js';
 
 sinkMain(() => {
   const resolved = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
@@ -25,23 +25,28 @@ sinkMain(() => {
   const tint = enabled && params['glass.tintSource'] === 'noctalia'
     && params['glass.bypass.tint'] !== true;
   const ring = enabled && params['glass.ring.colorSource'] === 'noctalia';
-  const fields = [
-    ...(tint ? ['surface'] : []),
+  const remap = shellRemapWanted(params);
+  const fields = [...new Set([
+    ...(tint || remap ? ['surface'] : []),
     ...(ring || (tint && params['glass.tintAccentMix'] > 0) ? ['primary'] : []),
-  ];
+    ...(remap ? ['surface_container', 'outline_variant'] : []),
+  ])];
   const sources = {};
   if (fields.length) {
     const file = noctaliaColorsPath();
-    const palette = readNoctaliaPalette(file, fields, tint ? 'tint' : 'ring');
-    if (tint && palette === null) {
-      throw new Error(`${file}: palette missing — run 'noctalia msg templates-apply', verify primary and surface, then rerun 'prism apply niri'; see the README for direct wallpaper refresh or select manual or familiar tint`);
+    const consumer = tint ? 'tint' : remap ? 'remap' : 'ring';
+    const palette = readNoctaliaPalette(file, fields, consumer);
+    if ((tint || remap) && palette === null) {
+      throw new Error(`${file}: palette missing — ${REMEDIES[consumer]}`);
     }
     sources.noctaliaAccent = palette?.primary ?? null;
     sources.noctaliaSurface = palette?.surface;
+    if (remap) sources.noctaliaFamily = palette;
   }
 
   const kdl = renderNiriFragment(resolved, sources);
   const report = sourceColors(params, sources);
+  const notices = [shellRemap(params, sources)?.off].filter(Boolean);
 
   // The report travels with the KDL: written beside it, published only once
   // niri accepts the KDL, and abandoned with it. niri runs this KDL after the
@@ -83,4 +88,8 @@ sinkMain(() => {
   // not running — must fail the sink while leaving the validated file to load on
   // cold start.
   execFileSync('niri', ['msg', 'action', 'load-config-file'], { stdio: 'pipe' });
+
+  // What the apply decided that the store did not ask for, one line each:
+  // prism records them with the sink's status and prints them.
+  for (const notice of notices) process.stdout.write(`${notice}\n`);
 });

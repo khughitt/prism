@@ -293,3 +293,27 @@ test('a throwing apply releases its sink lock', async () => {
   const second = await fanOut({ manifests: [manifests[0]], resolved, changedKeys: ['a.x'], runner: () => {} });
   assert.deepEqual(second.applied, ['fast']);
 });
+
+test("an apply's stdout lines are notices: recorded with its status and returned", async () => {
+  freshState();
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-sinks-'));
+  const makeSink = (name, body) => {
+    const dir = path.join(root, name);
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'apply'), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    return { sink: name, dir, binds: [{ param: 'a.x', liveness: 'live' }] };
+  };
+  const noisy = makeSink('noisy', "printf 'rule off: why\\n\\n  second  \\n'");
+  const quiet = makeSink('quiet', 'exit 0');
+
+  const out = await fanOut({ manifests: [noisy, quiet], resolved, changedKeys: ['a.x'] });
+
+  assert.deepEqual(out.applied, ['noisy', 'quiet']);
+  assert.deepEqual(out.notes, [
+    { sink: 'noisy', note: 'rule off: why' },
+    { sink: 'noisy', note: 'second' },
+  ]);
+  const status = JSON.parse(fs.readFileSync(sinkStatusPath(), 'utf8'));
+  assert.deepEqual(status.noisy.notes, ['rule off: why', 'second']);
+  assert.equal(Object.hasOwn(status.quiet, 'notes'), false, 'a silent apply records no notes');
+});

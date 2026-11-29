@@ -20,14 +20,15 @@ test('the template renders a palette the niri sink accepts', { skip: hasNoctalia
   const theme = path.join(dir, 'theme.json');
   // Fixed dark/light palettes need neither an image nor a running shell.
   const tokens = {
-    dark: { primary: '#a1b2c3', surface: '#111317' },
-    light: { primary: '#445566', surface: '#fafafa' },
+    dark: { primary: '#a1b2c3', surface: '#111317', surface_container: '#1d2024', outline_variant: '#44474e' },
+    light: { primary: '#445566', surface: '#fafafa', surface_container: '#eeeeee', outline_variant: '#c4c6cf' },
   };
   fs.writeFileSync(theme, JSON.stringify(tokens));
   for (const mode of ['dark', 'light']) {
     execFileSync('noctalia', ['theme', '--theme-json', theme,
       '--default-mode', mode, '-r', `${template}:${out}`], { stdio: 'pipe' });
     assert.deepEqual(JSON.parse(fs.readFileSync(out, 'utf8')), tokens[mode]);
-    assert.deepEqual(readNoctaliaPalette(out, ['primary', 'surface']), tokens[mode]);
+    assert.deepEqual(readNoctaliaPalette(out,
+      ['primary', 'surface', 'surface_container', 'outline_variant']), tokens[mode]);
   }
 });

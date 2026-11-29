@@ -85,3 +85,5 @@ binds:
   - {param: glass.ring.rest, liveness: reload}
   - {param: glass.ring.accent, liveness: reload}
   - {param: glass.ring.edgeTint, liveness: reload}
+  - {param: shell.remap, liveness: reload}
+  - {param: shell.hueChroma, liveness: reload}

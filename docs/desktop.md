@@ -34,8 +34,8 @@ the surrounding config. Rejected validation restores the previous generated file
 A successful validation publishes installed colors before requesting reload;
 reload failure remains an error but leaves validated output available for cold start.
 
-The fragment contains layout gaps, terminal opacity and native material assignment
-for `terminal.apps`. Glass turns the compositor gradient focus ring off because
+The fragment contains layout gaps, terminal opacity, native material assignment
+for `terminal.apps` and, with glass on, the shell remap rule below. Glass turns the compositor gradient focus ring off because
 the material supplies its own ring. Default terminal background opacity is zero.
 With focus split, unfocused optics use their own fixed defaults: changing a focused
 value does not change its twin. The pane frame/motion and noise type are shared,
@@ -133,6 +133,29 @@ depth; saved explicit values win. Session hue is clearest on dark glass and can
 be subtle on pale glass. Near-white light-mode surface gives nearly clear glass;
 manual absorption alone cannot ensure dark-text legibility over dark wallpaper.
 
+## Shell remap
+
+While `glass.enabled` and `shell.remap` (default on) are both on, the niri
+fragment carries one complete `surface-remap` layer rule for the Noctalia bar,
+attached panels and floating panels (namespaces `noctalia-bar-*`,
+`noctalia-attached-panel`, `noctalia-panel`). niri recolors their surface family
+(Noctalia's `surface`, `surface_container` and `outline_variant`) to the active
+`terminal-glass` face color, hued toward the workspace's agent session by
+`shell.hueChroma` (Oklab chroma, 0–0.1, default 0.03; 0 keeps the static look).
+The rule is emitted whatever the tint source, so it needs those three palette
+fields even under `manual` or `familiar` tint; a missing palette fails the apply
+with the refresh hint. Glass off leaves the rule and that need out. Both keys are
+CLI-only: `prism set shell.remap false`.
+
+niri accepts only dark, plain glass for the match: it rejects the rule when the
+glass transmits more than 1% in any channel or sets aurora or iridescence, and the
+apply fails with niri's message (see niri-material's
+`docs/materials/shell-remap.md#failures`). Darken the glass, drop that optic, or
+turn `shell.remap` off. In Noctalia's light mode (surface lighter than Oklab L
+0.4) Prism leaves the rule out instead of failing, and the apply prints and
+records `shell remap off: Noctalia is in light mode` as a notice (the sink status
+`notes`, and `notes` in `--json` output).
+
 ## Refresh and diagnose palette output
 
 After registering/updating the template, run `noctalia msg templates-apply`.
@@ -145,7 +168,7 @@ import assert from 'node:assert/strict';
 import { noctaliaColorsPath } from './integrations/niri/palette.js';
 const file = noctaliaColorsPath();
 const colors = JSON.parse(fs.readFileSync(file, 'utf8'));
-for (const field of ['primary', 'surface']) {
+for (const field of ['primary', 'surface', 'surface_container', 'outline_variant']) {
   assert.equal(typeof colors?.[field], 'string', `${file}: ${field} missing`);
   assert.match(colors[field], /^#[0-9a-fA-F]{6}$/);
 }

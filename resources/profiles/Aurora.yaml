@@ -87,3 +87,7 @@ glass.tintSource: manual
 glass.tintAccentMix: 0.1
 glass.accentTint: 1
 glass.inactive.accentTint: 1
+# The shell remap matches only dark glass without aurora or iridescence, and
+# niri rejects it for these optics, so the preset leaves the shell as Noctalia draws it.
+shell.remap: false
+shell.hueChroma: 0.03

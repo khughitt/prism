@@ -438,7 +438,8 @@ test('palette changes reach both materials without changing the store', (t) => {
     ['#101010', '#202020', '#121212'],
     ['#202020', '#303030', '#222222'],
   ]) {
-    fs.writeFileSync(palette, JSON.stringify({ surface, primary }));
+    fs.writeFileSync(palette, JSON.stringify({ surface, primary,
+      surface_container: '#2a2a2a', outline_variant: '#555555' }));
     const result = runCli({ PRISM_NOCTALIA_COLORS: palette });
     assert.equal(result.status, 0, result.stderr);
     const resolved = JSON.parse(fs.readFileSync(path.join(state, 'resolved.json'), 'utf8'));
@@ -605,4 +606,94 @@ test('a report that cannot be published rolls the config back and skips the relo
     assert.deepEqual(fs.readdirSync(path.join(state, 'generated')).filter((name) => name.endsWith('.tmp')), []);
     assert.deepEqual(calls(), ['validate'], 'no reload is requested');
   }
+});
+
+// The shell remap rule (niri-material's surface-remap) and the palette fields it
+// reads: Noctalia's surface, surface_container and outline_variant.
+const DARK_FAMILY = { surface: '#151310', surface_container: '#221f1c', outline_variant: '#4d453c' };
+const LIGHT_FAMILY = { surface: '#fdf8f3', surface_container: '#f1ece7', outline_variant: '#d0c5b8' };
+const REMAP = { 'shell.remap': true, 'shell.hueChroma': 0.03 };
+
+test('glass and shell remap on install one complete node from the palette family', (t) => {
+  for (const tint of ['manual', 'familiar', 'noctalia']) {
+    const { dir, target, run, calls, writeParams } = fixture(t);
+    writeParams({ ...REMAP, 'glass.tintSource': tint });
+    const colors = path.join(dir, 'colors.json');
+    fs.writeFileSync(colors, JSON.stringify({ primary: '#a1b2c3', ...DARK_FAMILY }));
+
+    const result = run({ PRISM_NOCTALIA_COLORS: colors });
+
+    assert.equal(result.status, 0, `${tint}: ${result.stderr}`);
+    assert.equal(result.stdout, '', `${tint}: an emitted rule gives no notice`);
+    const kdl = fs.readFileSync(target, 'utf8');
+    assert.equal(kdl.match(/surface-remap \{/g)?.length, 1, tint);
+    assert.match(kdl, /surface "#151310"\n        container "#221f1c"\n        outline "#4d453c"\n        material "terminal-glass"\n        hue-chroma 0\.03\n/, tint);
+    assert.deepEqual(calls(), ['validate', 'msg action load-config-file'], tint);
+  }
+});
+
+test('glass off needs no remap palette and emits no rule', (t) => {
+  const { dir, target, run, writeParams } = fixture(t);
+  writeParams({ ...REMAP, 'glass.enabled': false });
+
+  const result = run({ PRISM_NOCTALIA_COLORS: path.join(dir, 'absent.json') });
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(fs.readFileSync(target, 'utf8'), /layer-rule|surface-remap/);
+});
+
+test('shell remap off needs no palette and emits no rule', (t) => {
+  const { dir, target, run, writeParams } = fixture(t);
+  writeParams({ ...REMAP, 'shell.remap': false });
+  const colors = path.join(dir, 'colors.json');
+  fs.writeFileSync(colors, '{ broken');
+
+  const result = run({ PRISM_NOCTALIA_COLORS: colors });
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(fs.readFileSync(target, 'utf8'), /layer-rule|surface-remap/);
+});
+
+test('a remap without its palette fails before anything is written, with the fix', (t) => {
+  for (const [label, contents, failure] of [
+    ['absent', null, /palette missing — .*verify surface, surface_container and outline_variant/],
+    ['an old template', JSON.stringify({ primary: '#a1b2c3', surface: '#151310' }),
+      /surface_container missing or not a #rrggbb color/],
+  ]) {
+    const { dir, target, run, calls, writeParams } = fixture(t);
+    writeParams(REMAP);
+    const colors = path.join(dir, 'colors.json');
+    if (contents !== null) fs.writeFileSync(colors, contents);
+
+    const result = run({ PRISM_NOCTALIA_COLORS: colors });
+
+    assert.notEqual(result.status, 0, label);
+    assert.match(result.stderr, failure, label);
+    assert.match(result.stderr, /prism set shell\.remap false/, label);
+    assert.equal(fs.existsSync(target), false, label);
+    assert.deepEqual(calls(), [], label);
+  }
+});
+
+test('light mode omits the rule, prints the notice, and prism records it', (t) => {
+  const { dir, state, target, run, runCli, writeParams } = fixture(t);
+  writeParams(REMAP);
+  const colors = path.join(dir, 'colors.json');
+  fs.writeFileSync(colors, JSON.stringify({ primary: '#445566', ...LIGHT_FAMILY }));
+
+  const result = run({ PRISM_NOCTALIA_COLORS: colors });
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'shell remap off: Noctalia is in light mode\n');
+  assert.doesNotMatch(fs.readFileSync(target, 'utf8'), /layer-rule|surface-remap/);
+
+  // Through prism, from the shipped defaults: the remap is on by default.
+  const config = path.join(dir, 'config');
+  fs.mkdirSync(config, { recursive: true });
+  fs.writeFileSync(path.join(config, 'values.yaml'), 'glass.tintSource: manual\nglass.ring.colorSource: manual\n');
+  const cli = runCli({ PRISM_NOCTALIA_COLORS: colors });
+  assert.equal(cli.status, 0, cli.stderr);
+  assert.equal(cli.stdout, 'prism: niri: shell remap off: Noctalia is in light mode\n');
+  const status = JSON.parse(fs.readFileSync(path.join(state, 'sink-status.json'), 'utf8'));
+  assert.deepEqual(status.niri.notes, ['shell remap off: Noctalia is in light mode']);
 });

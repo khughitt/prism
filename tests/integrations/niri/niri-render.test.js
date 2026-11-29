@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parse } from 'yaml';
-import { renderNiriFragment, DRY, loadDry, sourceColors } from '../../../integrations/niri/render.js';
+import { renderNiriFragment, DRY, loadDry, sourceColors, shellRemap, LIGHT_MODE, oklabL }
+  from '../../../integrations/niri/render.js';
+import { execFileSync } from 'node:child_process';
 import { noctaliaColorsPath, readNoctaliaPalette } from '../../../integrations/niri/palette.js';
 import { loadDefs } from '../../../src/defs.js';
 import { defsDir, integrationsDir, stateDir } from '../../../src/paths.js';
@@ -12,6 +14,9 @@ import { resolveParams } from '../../../src/resolve.js';
 import { loadManifests } from '../../../src/manifest.js';
 import { nodeMap } from '../../../src/nodes.js';
 import { loadPipeline } from '../../../src/pipeline.js';
+
+// A dark Noctalia surface family, as the palette template renders it.
+const FAMILY = { surface: '#151310', surface_container: '#221F1C', outline_variant: '#4d453c' };
 
 const resolved = { params: {
   'compositor.gaps': 54,
@@ -403,7 +408,7 @@ const assertNativeGeometry = (kdl, label) => {
 test('the neutral geometry meets every geometry rule the native parser keeps', () => {
   const params = Object.fromEntries([...loadDefs(defsDir())].map(([key, def]) =>
     [key, Object.hasOwn(def, 'neutral') ? def.neutral : def.default]));
-  const kdl = renderNiriFragment({ params: { ...params, 'glass.focusSplit': true } });
+  const kdl = renderNiriFragment({ params: { ...params, 'glass.focusSplit': true, 'shell.remap': false } });
 
   assert.deepEqual(assertNativeGeometry(kdl, 'neutral'), [8, 8]);
 });
@@ -702,7 +707,7 @@ test('reflection and edge highlight bypasses silence both states and keep the ed
 
 test('the shipped edge optics are the owner-picked starting values in both materials', () => {
   const kdl = renderNiriFragment({ params: resolveParams(loadDefs(defsDir()), {}) },
-    { noctaliaSurface: '#101010', noctaliaAccent: '#202020' });
+    { noctaliaSurface: '#101010', noctaliaAccent: '#202020', noctaliaFamily: FAMILY });
   assert.equal(count(kdl, 'bevel-profile 2\n'), 2, kdl);
   assert.equal(count(kdl, 'reflection 0.6\n'), 2, kdl);
   assert.equal(count(kdl, 'edge-highlight 0\n'), 2, kdl);
@@ -727,7 +732,7 @@ test('both materials carry the same response block', () => {
 
 test('the resolved shipped defaults reach both material response blocks', () => {
   const kdl = renderNiriFragment({ params: resolveParams(loadDefs(defsDir()), {}) },
-    { noctaliaSurface: '#101010', noctaliaAccent: '#202020' });
+    { noctaliaSurface: '#101010', noctaliaAccent: '#202020', noctaliaFamily: FAMILY });
 
   assert.equal(count(kdl, 'accent "ring"'), 2, kdl);
   assert.equal(count(kdl, 'ring-color "#ccccff"'), 2, kdl);
@@ -905,7 +910,9 @@ test('palette tint preserves explicit depths and distances and neutral needs no 
     [key, Object.hasOwn(def, 'neutral') ? def.neutral : def.default]));
   assert.equal(params['glass.tintSource'], 'manual');
   assert.equal(params['glass.tintAccentMix'], 0);
-  assert.equal(count(renderNiriFragment({ params }), 'attenuation-color "#ffffff"'), 2);
+  // The shell remap reads its own palette fields, so it is left out here.
+  assert.equal(count(renderNiriFragment({ params: { ...params, 'shell.remap': false } }),
+    'attenuation-color "#ffffff"'), 2);
 });
 
 test('Noctalia tint names the missing validated source contract', () => {
@@ -992,4 +999,100 @@ test('every manifest node is owned by a stage', () => {
   assert.equal(nodes.has('glass.tintSource'), false);
   assert.equal(nodes.has('glass.bypass.noise'), false);
   assert.equal(nodes.has('glass.ring.gap'), false, 'ring keys write response fields, not parameters');
+});
+
+// The shell remap (niri-material docs/materials/shell-remap.md, and its design's
+// section 6): one complete surface-remap node while the glass and shell.remap are
+// both on, whatever the tint source.
+const REMAP_RULE = [
+  'layer-rule {',
+  '    match namespace=r#"^noctalia-(bar-[^"]+|attached-panel|panel)$"#',
+  '    surface-remap {',
+  '        surface "#151310"',
+  '        container "#221f1c"',
+  '        outline "#4d453c"',
+  '        material "terminal-glass"',
+  '        hue-chroma 0.03',
+  '    }',
+  '}',
+].join('\n');
+const LIGHT = { surface: '#fdf8f3', surface_container: '#f1ece7', outline_variant: '#d0c5b8' };
+const remapOn = (overrides = {}) => with_({ 'shell.remap': true, 'shell.hueChroma': 0.03, ...overrides });
+
+test('glass and shell remap on emit one complete node naming the active glass, for every tint source', () => {
+  for (const tint of ['manual', 'familiar', 'noctalia']) {
+    for (const split of [true, false]) {
+      const kdl = renderNiriFragment(remapOn({ 'glass.tintSource': tint, 'glass.focusSplit': split }),
+        { noctaliaSurface: '#101010', noctaliaAccent: '#202020', noctaliaFamily: FAMILY });
+      const label = `${tint}, split ${split}`;
+      assert.equal(count(kdl, 'layer-rule {'), 1, label);
+      assert.equal(count(kdl, REMAP_RULE), 1, `${label}\n${kdl}`);
+      assert.ok(kdl.endsWith(`${REMAP_RULE}\n`), label);
+    }
+  }
+});
+
+test('the node carries the stored hue chroma, zero included', () => {
+  for (const chroma of [0, 0.015, 0.1]) {
+    const kdl = renderNiriFragment(remapOn({ 'shell.hueChroma': chroma }), { noctaliaFamily: FAMILY });
+    assert.equal(count(kdl, `        hue-chroma ${chroma}\n`), 1, String(chroma));
+  }
+});
+
+test('glass off or shell remap off leaves the rule and its palette need out', () => {
+  for (const overrides of [{ 'glass.enabled': false }, { 'shell.remap': false }]) {
+    const kdl = renderNiriFragment(remapOn(overrides), {});
+    assert.equal(count(kdl, 'layer-rule'), 0, JSON.stringify(overrides));
+    assert.equal(count(kdl, 'surface-remap'), 0, JSON.stringify(overrides));
+    assert.equal(shellRemap(remapOn(overrides).params, {}), null);
+  }
+});
+
+test('a light Noctalia scheme omits the rule and says why', () => {
+  const params = remapOn().params;
+  assert.deepEqual(shellRemap(params, { noctaliaFamily: LIGHT }), { off: LIGHT_MODE });
+  assert.equal(LIGHT_MODE, 'shell remap off: Noctalia is in light mode');
+  assert.equal(count(renderNiriFragment({ params }, { noctaliaFamily: LIGHT }), 'layer-rule'), 0);
+});
+
+test('light mode is niri\'s own bound: a surface lighter than Oklab L 0.4', () => {
+  assert.ok(Math.abs(oklabL('#000000')) < 1e-9);
+  assert.ok(Math.abs(oklabL('#ffffff') - 1) < 1e-6);
+  // Gray #474747 sits just under the bound and #484848 just over it.
+  assert.ok(oklabL('#474747') < 0.4, String(oklabL('#474747')));
+  assert.ok(oklabL('#484848') > 0.4, String(oklabL('#484848')));
+  const at = (surface) => shellRemap(remapOn().params, { noctaliaFamily: { ...FAMILY, surface } });
+  assert.equal(at('#474747').surface, '#474747');
+  assert.deepEqual(at('#484848'), { off: LIGHT_MODE });
+});
+
+test('the remap names the missing validated family contract', () => {
+  assert.throws(() => renderNiriFragment(remapOn(), {}),
+    /shell remap rendered without a validated Noctalia family/);
+});
+
+// Every case through a real niri-material build. Hosted CI and hosts without a
+// build skip it; point NIRI_MATERIAL_NIRI at a niri-material `niri` to run it.
+const realNiri = process.env.NIRI_MATERIAL_NIRI;
+test('every shell remap case is a fragment niri-material accepts', {
+  skip: realNiri ? false : 'NIRI_MATERIAL_NIRI does not name a niri-material build',
+}, (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-remap-validate-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  // Dark glass inside niri's 1% transmission bound: the design's live glass.
+  const dark = { 'glass.attenuationColor': '#0d1d1e', 'glass.thickness': 31.2,
+    'glass.attenuationDistance': 12, 'glass.ior': 1.28 };
+  const cases = [
+    ['glass and remap on', remapOn(dark), { noctaliaFamily: FAMILY }, 1],
+    ['glass off', remapOn({ ...dark, 'glass.enabled': false }), {}, 0],
+    ['remap off', remapOn({ ...dark, 'shell.remap': false }), {}, 0],
+    ['light mode', remapOn(dark), { noctaliaFamily: LIGHT }, 0],
+  ];
+  for (const [label, input, sources, rules] of cases) {
+    const kdl = renderNiriFragment(input, sources);
+    assert.equal(count(kdl, 'surface-remap'), rules, label);
+    const file = path.join(dir, 'prism.kdl');
+    fs.writeFileSync(file, kdl);
+    execFileSync(realNiri, ['validate', '-c', file], { stdio: 'pipe' });
+  }
 });

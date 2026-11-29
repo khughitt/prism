@@ -1,1 +1,1 @@
-{"primary": "{{ colors.primary.default.hex }}", "surface": "{{ colors.surface.default.hex }}"}
+{"primary": "{{ colors.primary.default.hex }}", "surface": "{{ colors.surface.default.hex }}", "surface_container": "{{ colors.surface_container.default.hex }}", "outline_variant": "{{ colors.outline_variant.default.hex }}"}

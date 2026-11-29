@@ -51,7 +51,9 @@ Use `PRISM_COMPLETE=zsh prism` or `PRISM_COMPLETE=bash prism` to generate comple
 | `context delete <profile|wallpaper> <name-or-id>` | Delete the named profile or selected look's wallpaper pair. |
 | `context rename profile <old> <new>` | Rename a look with all its pairs. |
 
-Successful applied changes report `changed` keys and `applied` sinks in JSON.
+Successful applied changes report `changed` keys and `applied` sinks in JSON, plus
+`notes` (`[{sink, note}]`) when a sink left something out and said why; pretty
+output prints each notice as `prism: <sink>: <notice>`.
 If a sink fails, saved edits remain; repair its error and run apply. Do not treat
 an operation failure as a rollback of the store.
 

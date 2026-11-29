@@ -77,7 +77,7 @@ place in reported order is not an implemented workflow or a promise of a date.
 | --- | --- |
 | Resolved bus | JSON `{params: {key: value}}`, all defined effective values; recomputed from inputs. |
 | Effective report | Per-sink JSON map `{key: {value, from}}`; both fields strings, value validated by its definition. Unknown keys, invalid JSON/value and duplicate reports of a key fail describe. Missing report directory means no reported colors. |
-| Sink status | Per-sink JSON map `{ok, at, params, error?}`: boolean result, ISO timestamp, bound parameter snapshot and diagnostic on failure. Doctor compares generated targets and current values with recorded application. |
+| Sink status | Per-sink JSON map `{ok, at, params, error?, notes?}`: boolean result, ISO timestamp, bound parameter snapshot, diagnostic on failure, and on success the apply's stdout notice lines when it printed any. Doctor compares generated targets and current values with recorded application. |
 
 An effective report describes the last successful installed output, not a saved
 override. The niri report publishes after config validation and before reload.

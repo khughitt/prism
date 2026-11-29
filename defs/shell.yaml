@@ -1,0 +1,14 @@
+# CLI-only: the shell remap is niri-material's surface-remap layer rule, which
+# recolors the Noctalia bar and panels to the terminal glass's face and the
+# output's held project hue. The niri sink emits it only while the glass is on.
+- key: shell.remap
+  type: bool
+  default: true
+  ui: {group: Shell, control: none}
+  description: Recolor the Noctalia bar and panels to the terminal glass's face color while the glass is on; omitted in Noctalia's light mode
+- key: shell.hueChroma
+  type: float
+  range: [0, 0.1]
+  default: 0.03
+  ui: {group: Shell, control: none}
+  description: Oklab chroma of the project hue the remapped shell takes from the workspace's agent window; 0 keeps the static glass look
