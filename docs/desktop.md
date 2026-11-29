@@ -113,7 +113,8 @@ Glass tint defaults to `noctalia`: surface mixed with primary by
 `glass.tintAccentMix` (default 0.1). A positive mix needs both fields; zero needs
 surface only. A Noctalia ring source independently needs primary. The sole ring
 consumer tolerates a missing file by retaining manual ring color; malformed data
-fails. Enabled palette tint requires a valid file before generated config changes.
+fails. Enabled palette tint, and the shell remap (below), require a valid file
+before generated config changes.
 
 | Tint source | Behavior |
 | --- | --- |
@@ -149,7 +150,7 @@ CLI-only: `prism set shell.remap false`.
 
 niri accepts only dark, plain glass for the match: it rejects the rule when the
 glass transmits more than 1% in any channel or sets aurora or iridescence, and the
-apply fails with niri's message (see niri-material's
+apply fails with niri's message and Prism's remedy (see niri-material's
 `docs/materials/shell-remap.md#failures`). Darken the glass, drop that optic, or
 turn `shell.remap` off. In Noctalia's light mode (surface lighter than Oklab L
 0.4) Prism leaves the rule out instead of failing, and the apply prints and
@@ -194,6 +195,7 @@ noctalia theme "$(noctalia msg wallpaper-get)" \
 ```
 
 Repeat verification, then apply. This deliberately refuses predefined schemes;
-repair their template transport or select manual consumers for recovery. A missing
+repair their template transport, or select manual consumers and turn the shell
+remap off (`prism set shell.remap false`) for recovery. A missing
 or invalid required field fails before config publication. `prism doctor` names
 stale bus/output/application state; `prism apply` repairs after the cause is fixed.

@@ -12,6 +12,7 @@ export function noctaliaColorsPath() {
 export const REMEDIES = {
   tint: "run 'noctalia msg templates-apply', verify primary and surface, then rerun 'prism apply niri'; see the README for direct wallpaper refresh or select manual or familiar tint",
   remap: "run 'noctalia msg templates-apply', verify surface, surface_container and outline_variant, then rerun 'prism apply niri', or turn the shell remap off with 'prism set shell.remap false'",
+  tintRemap: "run 'noctalia msg templates-apply', verify primary, surface, surface_container and outline_variant, then rerun 'prism apply niri'; or turn the shell remap off with 'prism set shell.remap false' and select manual or familiar tint",
   ring: "run 'noctalia msg templates-apply', verify primary, then rerun 'prism apply niri' or select the ring's manual Color source",
 };
 

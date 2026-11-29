@@ -697,3 +697,29 @@ test('light mode omits the rule, prints the notice, and prism records it', (t) =
   const status = JSON.parse(fs.readFileSync(path.join(state, 'sink-status.json'), 'utf8'));
   assert.deepEqual(status.niri.notes, ['shell remap off: Noctalia is in light mode']);
 });
+
+test("niri's shell remap rejection carries prism's way out; other rejections do not", (t) => {
+  const remap = 'Error: surface-remap: material "terminal-glass" transmits 0.128 in its most open channel; the shell match supports dark glass up to 0.01';
+  for (const [diagnostic, hinted] of [[remap, true], [DIAGNOSTIC, false]]) {
+    const { run } = fixture(t);
+    const result = run({ NIRI_FAKE_VALIDATE_FAILS: '1', NIRI_FAKE_DIAGNOSTIC: diagnostic });
+    assert.notEqual(result.status, 0);
+    assert.ok(result.stderr.includes(diagnostic), result.stderr);
+    assert.equal(/prism set shell\.remap false/.test(result.stderr), hinted, result.stderr);
+  }
+});
+
+test('with palette tint and the remap both on, a missing family field names both ways out', (t) => {
+  const { dir, run, calls, writeParams } = fixture(t);
+  writeParams({ ...REMAP, 'glass.tintSource': 'noctalia' });
+  const colors = path.join(dir, 'colors.json');
+  fs.writeFileSync(colors, JSON.stringify({ primary: '#a1b2c3', surface: '#151310' }));
+
+  const result = run({ PRISM_NOCTALIA_COLORS: colors });
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /surface_container missing/);
+  assert.match(result.stderr, /verify primary, surface, surface_container and outline_variant/);
+  assert.match(result.stderr, /prism set shell\.remap false' and select manual or familiar tint/);
+  assert.deepEqual(calls(), []);
+});

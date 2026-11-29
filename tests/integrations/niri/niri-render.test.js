@@ -1095,4 +1095,12 @@ test('every shell remap case is a fragment niri-material accepts', {
     fs.writeFileSync(file, kdl);
     execFileSync(realNiri, ['validate', '-c', file], { stdio: 'pipe' });
   }
+  // The shipped glass is lighter than the remap's 1% bound: niri refuses the
+  // rule, which is why the apply appends prism's way out to niri's message.
+  const shipped = renderNiriFragment({ params: resolveParams(loadDefs(defsDir()), {}) },
+    { noctaliaSurface: '#151310', noctaliaAccent: '#a1b2c3', noctaliaFamily: FAMILY });
+  const file = path.join(dir, 'shipped.kdl');
+  fs.writeFileSync(file, shipped);
+  assert.throws(() => execFileSync(realNiri, ['validate', '-c', file], { stdio: 'pipe' }),
+    (error) => /surface-remap: material "terminal-glass" transmits/.test(String(error.stderr)));
 });

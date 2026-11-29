@@ -7,6 +7,10 @@ import { sinkMain } from '../../src/sink.js';
 import { renderNiriFragment, shellRemap, shellRemapWanted, sourceColors } from './render.js';
 import { noctaliaColorsPath, readNoctaliaPalette, REMEDIES } from './palette.js';
 
+const REMAP_REJECTED = "prism: niri rejected the shell remap for this glass — darken the glass "
+  + "(a darker attenuation color, more thickness or less attenuation distance), set aurora and "
+  + "iridescence to 0, or turn the shell remap off with 'prism set shell.remap false'";
+
 sinkMain(() => {
   const resolved = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
   const target = generatedPath('prism.kdl');
@@ -34,7 +38,7 @@ sinkMain(() => {
   const sources = {};
   if (fields.length) {
     const file = noctaliaColorsPath();
-    const consumer = tint ? 'tint' : remap ? 'remap' : 'ring';
+    const consumer = tint && remap ? 'tintRemap' : tint ? 'tint' : remap ? 'remap' : 'ring';
     const palette = readNoctaliaPalette(file, fields, consumer);
     if ((tint || remap) && palette === null) {
       throw new Error(`${file}: palette missing — ${REMEDIES[consumer]}`);
@@ -75,6 +79,11 @@ sinkMain(() => {
     execFileSync('niri', ['validate'], { stdio: 'pipe' });
   } catch (error) {
     rollback();
+    // niri names what it rejected in the shell remap, never prism's way out.
+    const said = String(error?.stderr ?? '');
+    if (said.includes('surface-remap:')) {
+      throw new Error(`${said.trim()}\n${REMAP_REJECTED}`);
+    }
     throw error;
   }
   try {
