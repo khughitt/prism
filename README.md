@@ -29,10 +29,10 @@ outstanding requirements. Without Noctalia, select manual tint as described ther
 
 Development also needs Lua, just, Python 3.11 or newer, bash and zsh. Use
 `just test-one <files>` while editing, `just test-plugin-lua` for the standalone
-plugin checks, and `just check` for mandatory hygiene and policy-controlled type
-checking. Use `TT_FORCE=1 just check-code` to run the JavaScript type check locally
-and `just test-full` for the complete Node and Lua suite. The checkout's `.tt.toml`
-skips automatic local broad runs of `test`, `test-fast`, and `check-code`.
+plugin checks, and `just check` for mandatory hygiene and the JavaScript type
+check (`just check-code` alone). Use `just test-full` for the complete Node and Lua
+suite. The checkout's `.tt.toml` skips automatic local broad runs of `test` and
+`test-fast`.
 
 The GitHub workflow runs the type check and Linux suite per origin branch push,
 including nested names, with superseded runs cancelled. Tags and other remotes are uncovered.

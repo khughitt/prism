@@ -30,7 +30,7 @@ check_hygiene_cmd := "python3 tools/ops-check && python3 tools/ops-docs check &&
 check_code_cmd := "npx --no-install tsc --noEmit"
 
 # A commit staging only these paths runs hygiene alone. The ordinary hook also
-# requests check-code. definitions.md stays outside the list because the suite
+# runs check-code. definitions.md stays outside the list because the suite
 # verifies its generated interaction block.
 docs_paths := "README.md AGENTS.md CLAUDE.md identity.toml docs/usage.md docs/store.md docs/desktop.md docs/noctalia-plugin.md"
 docs_check_cmd := check_hygiene_cmd
@@ -67,7 +67,7 @@ test-full:
 test-plugin-lua:
     {{tt}} test-plugin-lua -- npm run --silent test:plugin-lua
 
-# Mandatory hygiene and policy-controlled type checking.
+# Mandatory hygiene and type checking.
 check: check-hygiene check-code
 
 check-hygiene:
@@ -91,7 +91,7 @@ hook-pre-commit:
 hook-pre-commit-docs:
     {{tt}} hook-pre-commit-docs -- sh -c '{{docs_check_cmd}}'
 
-# Time mandatory hygiene once; the broad child records its own execution or skip.
+# Time mandatory hygiene once; each child records its own execution or skip.
 hook-pre-push:
     {{tt}} hook-pre-push -- sh -c '{{check_hygiene_cmd}}'
     just check-code

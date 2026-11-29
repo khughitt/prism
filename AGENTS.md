@@ -23,15 +23,14 @@ bash and zsh on PATH.
 - `just test` and `just test-fast` both invoke the complete package suite, including
   the real CLI/plugin contract and standalone Lua checks; there is no affected-only
   broad selector. The checkout's `.tt.toml` opts out of routine local runs of
-  `test`, `test-fast`, and `check-code`. Focused checks and mandatory hygiene still
+  `test` and `test-fast`. Focused checks, mandatory hygiene and `check-code` still
   run. A policy skip supplies no verification evidence.
   `just test-full` (or `TT_FORCE=1 just test`) deliberately runs the full suite.
 - Every timed recipe records through `tools/tt` for the cross-project audit
   ([ops tooling](https://github.com/khughitt/ops/blob/main/docs/tooling.md)).
   `just check` runs mandatory hygiene (`tools/ops-check`, `tools/ops-docs check`,
-  and `tasks check`) and requests the application JavaScript type check. Run
-  `TT_FORCE=1 just check-code` to force the compiler locally. `just gate` also
-  requests the full suite.
+  and `tasks check`) and runs the application JavaScript type check (`just check-code`),
+  as the pre-commit and push hooks do. `just gate` also requests the full suite.
   Install the hooks in a fresh clone with `git config core.hooksPath .githooks`.
   Push hooks time mandatory hygiene separately from their broad child, so those
   hook timings cannot be compared to the old combined hook/suite durations.

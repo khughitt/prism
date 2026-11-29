@@ -93,16 +93,16 @@ for (const [hook, broad] of [['hook-pre-push', 'test'], ['hook-pre-push-fast', '
     assert.deepEqual(f.markers().map((m) => m.role), ['hygiene', 'code', 'suite']);
     assert.deepEqual(f.rows().map((r) => r.target), [hook, 'check-code', broad]);
   });
-  test(`${hook} keeps hygiene when broad work is disabled`, (t) => {
+  test(`${hook} keeps hygiene and type checking when broad work is disabled`, (t) => {
     const f = fixture(t);
     const r = f.run([hook]);
     assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(f.markers().map((m) => m.role), ['hygiene']);
+    assert.deepEqual(f.markers().map((m) => m.role), ['hygiene', 'code']);
     assert.deepEqual(f.rows().map((r) => r.target), [hook, 'check-code', broad]);
-    for (const skipped of f.rows().slice(1)) {
-      assert.equal(skipped.execution, 'skipped');
-      for (const key of ['exit', 'tests', 'selection', 'slowest']) assert.equal(skipped[key], null);
-    }
+    assert.equal(f.rows()[1].execution, 'ran');
+    const skipped = f.rows()[2];
+    assert.equal(skipped.execution, 'skipped');
+    for (const key of ['exit', 'tests', 'selection', 'slowest']) assert.equal(skipped[key], null);
   });
   test(`${hook} stops on hygiene failure`, (t) => {
     const f = fixture(t);
@@ -114,9 +114,9 @@ for (const [hook, broad] of [['hook-pre-push', 'test'], ['hook-pre-push-fast', '
   });
 }
 
-test('forcing check runs type checking and propagates its failure', (t) => {
+test('check runs type checking without force and propagates its failure', (t) => {
   const f = fixture(t);
-  const r = f.run(['check'], { force: true, codeExit: 7 });
+  const r = f.run(['check'], { codeExit: 7 });
   assert.notEqual(r.status, 0);
   assert.deepEqual(f.markers().map((m) => m.role), ['hygiene', 'code']);
   assert.deepEqual(f.rows().map((r) => r.target), ['check-hygiene', 'check-code']);
@@ -158,7 +158,7 @@ test('a hosted hook without force refuses the broad child', (t) => {
   const r = f.run(['hook-pre-push'], { hosted: true });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /TT_FORCE=1/);
-  assert.deepEqual(f.markers().map((m) => m.role), ['hygiene']);
+  assert.deepEqual(f.markers().map((m) => m.role), ['hygiene', 'code']);
 });
 
 const oid = 'a'.repeat(40), zero = '0'.repeat(40);
@@ -176,7 +176,7 @@ for (const [label, remote, ref, valid, covered] of [
     assert.equal(f.markers()[0].stdin, input);
     assert.equal(f.rows()[0].target, covered ? 'hook-pre-push-fast' : 'hook-pre-push');
     assert.equal(/coverage is not declared/.test(r.stderr), !covered);
-    assert.deepEqual(f.markers().map((m) => m.role), ['hygiene']);
+    assert.deepEqual(f.markers().map((m) => m.role), ['hygiene', 'code']);
   });
 }
 
