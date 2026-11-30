@@ -31,7 +31,7 @@ export async function run(argv, opts = {}) {
 
   let inv;
   try {
-    inv = parseInvocation(argv, env);
+    inv = parseInvocation(argv, env, process.stdout.isTTY === true);
   } catch (error) {
     if (error instanceof UsageError) { eprint(`prism: ${error.message}\n`); return 2; }
     throw error;
