@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COMMANDS } from '../src/commands/table.js';
+import { COMMANDS, parseInvocation } from '../src/commands/table.js';
 import { wallpaperId, canonicalWallpaperPath } from '../src/contexts.js';
 import * as cli from '../src/cli.js';
 
@@ -138,6 +138,25 @@ test('color', async () => {
   assert.equal((await run(['list', '--color', 'never'])).code, 0);
   assert.equal((await run(['--color', 'sometimes', 'list'])).code, 2);
   assert.equal((await run(['list'], { PRISM_COLOR: 'always' })).code, 0);
+});
+
+test('color precedence resolves to a mode for the output stream', () => {
+  const cases = [
+    [[], {}, ['never', 'never']],
+    [[], { PRISM_COLOR: 'always', NO_COLOR: '' }, ['always', 'always']],
+    [[], { PRISM_COLOR: 'always', NO_COLOR: '0' }, ['never', 'never']],
+    [[], { PRISM_COLOR: 'auto' }, ['never', 'always']],
+    [['--color=always'], { PRISM_COLOR: 'never', NO_COLOR: '0' }, ['always', 'always']],
+    [['--color=never'], { PRISM_COLOR: 'always' }, ['never', 'never']],
+    [['--color=auto'], { PRISM_COLOR: 'always' }, ['never', 'always']],
+    [['--color=auto'], { PRISM_COLOR: 'never', NO_COLOR: '' }, ['never', 'always']],
+    [['--color=auto'], { PRISM_COLOR: 'always', NO_COLOR: '0' }, ['never', 'never']],
+    [['--color=auto'], { PRISM_COLOR: 'always', NO_COLOR: '1' }, ['never', 'never']],
+  ];
+  for (const [flags, env, expected] of cases) {
+    const actual = [false, true].map((tty) => parseInvocation(['list', ...flags], env, tty).color);
+    assert.deepEqual(actual, expected, JSON.stringify({ flags, env }));
+  }
 });
 
 test('completion callback and scripts', async () => {

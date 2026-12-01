@@ -65,7 +65,7 @@ function splitLong(word) {
 
 /** Strip the globals from anywhere in argv, resolve the command, validate its
  *  positionals and options against the table. Throws UsageError (exit 2). */
-export function parseInvocation(argv, env) {
+export function parseInvocation(argv, env, isTTY = false) {
   let mode = null, color = null, help = false, version = false;
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
@@ -78,8 +78,11 @@ export function parseInvocation(argv, env) {
   }
   mode ??= env.PRISM_FORMAT ?? 'pretty';
   if (!MODES.includes(mode)) throw new UsageError(`PRISM_FORMAT must be one of ${MODES.join(', ')}, got ${JSON.stringify(mode)}`);
+  const explicitColor = color;
   color ??= env.PRISM_COLOR ?? 'never';
   if (!COLORS.includes(color)) throw new UsageError(`PRISM_COLOR must be one of ${COLORS.join(', ')}, got ${JSON.stringify(color)}`);
+  if (color === 'auto') color = isTTY && !env.NO_COLOR ? 'always' : 'never';
+  else if (explicitColor === null && env.NO_COLOR) color = 'never';
   if (version) return { version: true, mode, color };
   if (rest[0] === 'help') {
     if (rest.length === 1) return { help: null, mode, color };
