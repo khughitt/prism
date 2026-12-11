@@ -788,6 +788,15 @@ test('the resolved shipped defaults reach both material response blocks', () => 
   assert.equal(count(kdl, 'key-light-accent'), 0, 'the session hue only under familiar');
 });
 
+test('a rate niri would refuse is written as the slowest one it accepts', () => {
+  // niri-material refuses a positive attention-rate below 0.01 and, with it, the whole config.
+  const rate = (v) => renderNiriFragment(with_({ 'glass.attention.rate': v }));
+  assert.equal(count(rate(0.004), 'attention-rate 0.01\n'), 2);
+  assert.equal(count(rate(0), 'attention-rate 0\n'), 2);
+  assert.equal(count(rate(0.01), 'attention-rate 0.01\n'), 2);
+  assert.equal(count(rate(0.5), 'attention-rate 0.5\n'), 2);
+});
+
 test('the focus light switches off without touching the rest of the response', () => {
   const kdl = renderNiriFragment(with_({ 'glass.ring.focus': false }));
 

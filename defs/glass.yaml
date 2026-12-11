@@ -631,4 +631,4 @@
   default: 1
   neutral: 1
   ui: {group: Ring, control: slider, step: 0.05, label: Pace, order: 578, subgroup: Attention light — any window with a signal}
-  description: Swings of the attention light per period of the signal's motion; 1 is one swing every 4 s for a breathing signal and every 1.2 s for a pulsing one. 0 holds the light still, which also stops the redraws it costs
+  description: Swings of the attention light per period of the signal's motion; 1 is one swing every 4 s for a breathing signal and every 1.2 s for a pulsing one. 0 holds the light still, which also stops the redraws it costs; a value between 0 and 0.01 is written as 0.01, the slowest swing niri accepts

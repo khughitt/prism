@@ -42,6 +42,12 @@ const KEY_LIGHTS = {
 
 const familiarKeyLight = (params) => params['glass.keyLight.color'] === 'familiar';
 
+// niri-material refuses a positive attention-rate below 0.01 (a swing no
+// deadline can carry), and with it the whole config. The slider's step never
+// lands there; a hand-written value does, and is written as the slowest
+// swing niri accepts.
+const attentionRate = (rate) => (rate > 0 && rate < 0.01 ? 0.01 : rate);
+
 // The one filament is shared by the focus light and signal accents, so the
 // ring's color has one driver at a time. familiar tints it live through its
 // per-window signal (accent stays on only then); noctalia hands over the
@@ -65,7 +71,7 @@ function responseBlock(params, sources, prefix) {
     `        attention-softness ${params['glass.attention.softness']}`,
     `        attention-width ${params['glass.attention.width']}`,
     `        attention-travel ${params['glass.attention.travel']}`,
-    `        attention-rate ${params['glass.attention.rate']}`,
+    `        attention-rate ${attentionRate(params['glass.attention.rate'])}`,
     `        ring-color ${JSON.stringify(color)}`,
     `        ring-beam-speed ${params['glass.ring.beamSpeed']}`,
     `        ring-beam-noise ${params['glass.ring.beamNoise']}`,
