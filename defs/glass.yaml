@@ -390,14 +390,14 @@
   default: 0
   neutral: 0
   ui: {group: Focus, control: slider, step: 0.01, label: Edge highlight, order: 395, display: percent, state: focused, row: Edge highlight}
-  description: Key-light glint on the bevel from the top left; roughness widens it
+  description: Key-light glint on the bevel, on the side Light direction sets; roughness widens it
 - key: glass.inactive.edgeHighlight
   type: float
   range: [0, 1]
   default: 0
   neutral: 0
   ui: {group: Focus, control: slider, step: 0.01, label: Unfocused edge highlight, order: 396, display: percent, state: unfocused, row: Edge highlight}
-  description: Key-light glint on the bevel of unfocused terminals from the top left; roughness widens it
+  description: Key-light glint on the bevel of unfocused terminals, on the side Light direction sets; roughness widens it
 
 # Bypass: one per rack device, shared by both focus states. The niri sink
 # writes the device's dry value into both materials while the key is true; the
