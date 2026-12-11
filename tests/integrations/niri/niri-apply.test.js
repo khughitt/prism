@@ -42,6 +42,8 @@ const PARAMS = {
   'glass.backdropBlur': true,
   'glass.jellyFlex': 0.0038,
   'glass.jellyRipple': 0.15,
+  'glass.keyLight.color': 'warm-sun',
+  'glass.keyLight.azimuth': 135,
   'glass.noise': 0,
   'glass.noiseType': 'fine',
   'glass.saturation': 1,

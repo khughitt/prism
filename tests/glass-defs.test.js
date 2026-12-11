@@ -55,6 +55,7 @@ const NATIVE = {
   'glass.bypass.noise': { default: false },
   'glass.jellyFlex': { range: [0, 0.02], default: 0.004 },
   'glass.jellyRipple': { range: [0, 0.5], default: 0.06 },
+  'glass.keyLight.azimuth': { range: [0, 360], default: 315 },
   'glass.ring.focus': { default: true },
   // niri's attention defaults to rim-orbit, which Attention light on emits.
   'glass.ring.edgeTint': { default: true },
@@ -116,7 +117,25 @@ test('the glass surface is exactly the parameters native niri consumes', () => {
   const glass = [...defs.keys()].filter((key) => key.startsWith('glass.'));
 
   assert.deepEqual(glass.slice().sort(),
-    [...Object.keys(NATIVE), 'glass.noiseType', 'glass.ring.colorSource', 'glass.tintSource', 'glass.tintAccentMix'].sort());
+    [...Object.keys(NATIVE), 'glass.noiseType', 'glass.ring.colorSource', 'glass.tintSource', 'glass.tintAccentMix',
+      'glass.keyLight.color'].sort());
+});
+
+test('the key light is a choice of three judged colours and familiar, from the bottom right', () => {
+  const defs = loadDefs(defsDir());
+  const color = defs.get('glass.keyLight.color');
+  assert.equal(color.type, 'enum');
+  assert.deepEqual(color.values, ['white', 'warm-sun', 'lantern', 'familiar']);
+  assert.equal(color.default, 'warm-sun');
+  assert.equal(color.neutral, 'white');
+  assert.deepEqual(color.ui, { group: 'Glass', control: 'select', label: 'Key light', order: 120 });
+  assert.match(color.description, /familiar.*session's hue.*warm sun/);
+  const azimuth = defs.get('glass.keyLight.azimuth');
+  assert.equal(azimuth.type, 'int');
+  assert.deepEqual(azimuth.range, [0, 360]);
+  assert.equal(azimuth.default, 135);
+  assert.equal(azimuth.neutral, 315);
+  assert.deepEqual(azimuth.ui, { group: 'Glass', control: 'slider', step: 5, label: 'Light direction', order: 122, unit: '°' });
 });
 
 test('noise type is a shared Focus select with an explicit Prism default', () => {
@@ -138,7 +157,8 @@ test('every glass definition matches the native range and default', () => {
     assert.ok(def, `missing def ${key}`);
     // Edge profile and reflection ship the owner's pick from niri-material's
     // glass-edge contact sheet rather than the native off values, and the ring
-    // and light bending ship the owner's tuned look.
+    // and light bending ship the owner's tuned look, and the key light the
+    // direction the owner picked on niri-material's key-light sheet.
     assert.deepEqual(def.default, ({ 'glass.attenuationDistance': 30,
       'glass.inactive.attenuationDistance': 35,
       'glass.bevelProfile': 2, 'glass.inactive.bevelProfile': 2,
@@ -146,7 +166,8 @@ test('every glass definition matches the native range and default', () => {
       'glass.ring.beamSpeed': 4350, 'glass.ring.beamNoise': 0.55, 'glass.ring.beamNoiseHz': 12,
       'glass.ring.decay': 4150, 'glass.ring.gap': 6, 'glass.ring.width': 1.1,
       'glass.ring.glow': 1.2, 'glass.lightIor': 4.5,
-      'glass.accentTint': 1, 'glass.inactive.accentTint': 1 })[key] ?? native.default, `${key} default`);
+      'glass.accentTint': 1, 'glass.inactive.accentTint': 1,
+      'glass.keyLight.azimuth': 135 })[key] ?? native.default, `${key} default`);
     if (native.range) {
       assert.ok(def.range[0] >= native.range[0] && def.range[1] <= native.range[1],
         `${key} range [${def.range}] leaves the native [${native.range}]`);
@@ -450,6 +471,7 @@ test('geometry and pane motion stay shared across focus states', () => {
   for (const key of [
     'glass.paneLip', 'glass.paneShiftX', 'glass.paneShiftY',
     'glass.jellyFlex', 'glass.jellyRipple', 'glass.noiseType',
+    'glass.keyLight.color', 'glass.keyLight.azimuth',
   ]) {
     assert.equal(defs.has(key.replace('glass.', 'glass.inactive.')), false,
       `${key} gained a per-state twin; the swap is a hard cut, so a divergent slab jumps`);
@@ -466,6 +488,7 @@ test('everything outside the matrix is shared glass', () => {
   assert.deepEqual(shared.sort(), [
     'compositor.gaps', 'glass.paneLip', 'glass.paneShiftX',
     'glass.paneShiftY', 'glass.jellyFlex', 'glass.jellyRipple',
+    'glass.keyLight.color', 'glass.keyLight.azimuth',
     'glass.ring.focus', 'glass.ring.colorSource', 'glass.ring.color',
     'glass.ring.beamSpeed', 'glass.ring.beamNoise', 'glass.ring.beamNoiseHz', 'glass.ring.decay',
     'glass.ring.gap', 'glass.ring.width', 'glass.ring.glow', 'glass.ring.rest',
@@ -482,6 +505,8 @@ test('everything outside the matrix is shared glass', () => {
     'glass.paneShiftY': 'Glass',
     'glass.jellyFlex': 'Glass',
     'glass.jellyRipple': 'Glass',
+    'glass.keyLight.color': 'Glass',
+    'glass.keyLight.azimuth': 'Glass',
     'glass.ring.focus': 'Ring',
     'glass.ring.colorSource': 'Ring',
     'glass.ring.color': 'Ring',
@@ -527,6 +552,7 @@ const NEUTRAL = {
   'glass.enabled': true, 'compositor.gaps': 24,
   'glass.paneLip': 8, 'glass.paneShiftX': 0, 'glass.paneShiftY': 0,
   'glass.jellyFlex': 0, 'glass.jellyRipple': 0,
+  'glass.keyLight.color': 'white', 'glass.keyLight.azimuth': 315,
   'glass.backdropBlur': false, 'glass.inactive.backdropBlur': false,
   'glass.roughness': 0, 'glass.inactive.roughness': 0,
   'glass.attenuationColor': '#ffffff', 'glass.inactive.attenuationColor': '#ffffff',

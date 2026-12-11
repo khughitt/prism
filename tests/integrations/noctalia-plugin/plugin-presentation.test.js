@@ -23,6 +23,8 @@ test('shipped presentation is a Glass section, a Focus matrix, and a Ring sectio
     'glass.paneShiftY',
     'glass.jellyFlex',
     'glass.jellyRipple',
+    'glass.keyLight.color',
+    'glass.keyLight.azimuth',
   ]);
 
   const focus = ordered.filter((def) => def.ui.group === 'Focus');

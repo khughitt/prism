@@ -42,6 +42,8 @@ const resolved = { params: {
   'glass.backdropBlur': true,
   'glass.jellyFlex': 0.0038,
   'glass.jellyRipple': 0.15,
+  'glass.keyLight.color': 'lantern',
+  'glass.keyLight.azimuth': 200,
   'glass.focusSplit': true,
   'glass.inactive.roughness': 0.5,
   'glass.inactive.ior': 1.52,
@@ -141,6 +143,8 @@ material "terminal-glass" {
         bevel-profile 2.5
         offset-x 4
         offset-y 4
+        key-light-color "#ff9a3c"
+        key-light-azimuth 200
     }
     response "default" {
         accent "none"
@@ -191,6 +195,8 @@ material "terminal-glass-inactive" {
         bevel-profile 1.5
         offset-x 4
         offset-y 4
+        key-light-color "#ff9a3c"
+        key-light-azimuth 200
     }
     response "default" {
         accent "none"
@@ -267,6 +273,8 @@ material "terminal-glass" {
         bevel-profile 2.5
         offset-x 4
         offset-y 4
+        key-light-color "#ff9a3c"
+        key-light-azimuth 200
     }
     response "default" {
         accent "none"
@@ -377,6 +385,7 @@ test('the material definition carries every supported native parameter', () => {
     'jelly-flex 0.0038',
     'jelly-ripple 0.15', 'bevel 9', 'bevel-profile 2.5', 'offset-x 4', 'offset-y 4',
     'reflection 0.6', 'edge-highlight 0.2',
+    'key-light-color "#ff9a3c"', 'key-light-azimuth 200',
   ]) {
     assert.ok(kdl.includes(`        ${line}\n`), `missing glass line: ${line}`);
   }
@@ -774,6 +783,9 @@ test('the resolved shipped defaults reach both material response blocks', () => 
   assert.equal(count(kdl, 'attention-width 0\n'), 2, kdl);
   assert.equal(count(kdl, 'attention-travel 0.25\n'), 2, kdl);
   assert.equal(count(kdl, 'attention-rate 1\n'), 2, kdl);
+  assert.equal(count(kdl, 'key-light-color "#ffd9a0"\n'), 2, 'the warm sun');
+  assert.equal(count(kdl, 'key-light-azimuth 135\n'), 2, 'from the bottom right');
+  assert.equal(count(kdl, 'key-light-accent'), 0, 'the session hue only under familiar');
 });
 
 test('the focus light switches off without touching the rest of the response', () => {
@@ -811,6 +823,27 @@ test('the manual source ignores a palette accent', () => {
 
   assert.equal(count(kdl, 'ring-color "#f2c14e"'), 2);
   assert.equal(count(kdl, '#bad065'), 0);
+});
+
+test('each key light colour is the one the owner judged, in both materials', () => {
+  for (const [choice, color] of [['white', '#ffffff'], ['warm-sun', '#ffd9a0'], ['lantern', '#ff9a3c']]) {
+    const kdl = renderNiriFragment(with_({ 'glass.keyLight.color': choice }));
+    assert.equal(count(kdl, `        key-light-color "${color}"\n`), 2, choice);
+    assert.equal(count(kdl, 'key-light-accent'), 0, `${choice} is a fixed colour`);
+  }
+  const unsplit = renderNiriFragment(with_({ 'glass.focusSplit': false }));
+  assert.equal(count(unsplit, 'key-light-color "#ff9a3c"'), 1);
+  assert.equal(count(unsplit, 'key-light-azimuth 200'), 1);
+});
+
+test('the familiar key light rests on the warm sun and takes each window\'s session hue', () => {
+  const [active, inactive] = renderNiriFragment(with_({ 'glass.keyLight.color': 'familiar' }))
+    .match(/^material [^]*?^\}/gm);
+  for (const material of [active, inactive]) {
+    assert.match(material, /\n        key-light-color "#ffd9a0"\n/);
+    assert.match(material, /\n        accent "none"\n        key-light-accent 1\n        focus /,
+      'independent of the ring source, which keeps the accent band off here');
+  }
 });
 
 test('the familiar tint keeps each stored tint and hands each material its own session-hue weight', () => {
@@ -1015,6 +1048,7 @@ test('every manifest node is owned by a stage', () => {
     'glass.anisotropicBlur', 'glass.distortion', 'glass.distortionScale', 'glass.iridescence', 'glass.aurora',
     'glass.auroraDriftHz', 'glass.auroraColorA', 'glass.auroraColorB', 'glass.paneLip', 'glass.paneShiftX',
     'glass.paneShiftY', 'glass.jellyFlex', 'glass.jellyRipple', 'glass.lightIor',
+    'glass.keyLight.color', 'glass.keyLight.azimuth',
     'glass.inactive.ior', 'glass.inactive.thickness', 'glass.inactive.roughness', 'glass.inactive.noise',
   ]) {
     assert.ok(nodes.has(key), `${key} has no node in the niri manifest`);
@@ -1101,6 +1135,21 @@ test('the remap names the missing validated family contract', () => {
 // Every case through a real niri-material build. Hosted CI and hosts without a
 // build skip it; point NIRI_MATERIAL_NIRI at a niri-material `niri` to run it.
 const realNiri = process.env.NIRI_MATERIAL_NIRI;
+test('every key light choice is a fragment niri-material accepts', {
+  skip: realNiri ? false : 'NIRI_MATERIAL_NIRI does not name a niri-material build',
+}, (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-key-light-validate-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'prism.kdl');
+  for (const choice of loadDefs(defsDir()).get('glass.keyLight.color').values) {
+    for (const azimuth of [0, 135, 360]) {
+      fs.writeFileSync(file, renderNiriFragment(with_({ 'glass.keyLight.color': choice,
+        'glass.keyLight.azimuth': azimuth })));
+      execFileSync(realNiri, ['validate', '-c', file], { stdio: 'pipe' });
+    }
+  }
+});
+
 test('every shell remap case is a fragment niri-material accepts', {
   skip: realNiri ? false : 'NIRI_MATERIAL_NIRI does not name a niri-material build',
 }, (t) => {

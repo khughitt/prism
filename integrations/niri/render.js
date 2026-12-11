@@ -29,11 +29,25 @@ function appMatcher(apps) {
 const familiarTint = (params) => params['glass.tintSource'] === 'familiar'
   && params['glass.bypass.tint'] !== true;
 
+// The key light's colour: the three the owner judged on niri-material's
+// key-light sheet. familiar rests on the warm sun, and its response block has
+// niri turn each window's light toward its signal accent, so a window without
+// a session keeps the warm sun.
+const KEY_LIGHTS = {
+  white: '#ffffff',
+  'warm-sun': '#ffd9a0',
+  lantern: '#ff9a3c',
+  familiar: '#ffd9a0',
+};
+
+const familiarKeyLight = (params) => params['glass.keyLight.color'] === 'familiar';
+
 // The one filament is shared by the focus light and signal accents, so the
 // ring's color has one driver at a time. familiar tints it live through its
 // per-window signal (accent stays on only then); noctalia hands over the
 // colorscheme accent the apply read (resolved by sourceColors); manual pins the palette's own color.
-// The tint source, independently of the ring source, decides accent-tint.
+// The tint source, independently of the ring source, decides accent-tint, and
+// the key light's choice, independently of both, decides key-light-accent.
 // The band's own geometry is prism's now: ring-gap places it under the face
 // and ring-width sizes it. niri rejects a width of zero, so the def's lower
 // bound is strictly positive and no slider position can reach the error.
@@ -44,6 +58,7 @@ function responseBlock(params, sources, prefix) {
     '    response "default" {',
     `        accent ${JSON.stringify(source === 'familiar' ? 'ring' : 'none')}`,
     ...(familiarTint(params) ? [`        accent-tint ${params[`${prefix}accentTint`]}`] : []),
+    ...(familiarKeyLight(params) ? ['        key-light-accent 1'] : []),
     `        focus ${JSON.stringify(params['glass.ring.focus'] ? 'ring-light' : 'none')}`,
     `        attention ${JSON.stringify(params['glass.ring.edgeTint'] ? 'rim-orbit' : 'none')}`,
     `        attention-intensity ${params['glass.attention.intensity']}`,
@@ -99,6 +114,8 @@ function definition(name, params, glass, sources, prefix) {
     `        bevel-profile ${glass.bevelProfile}`,
     `        offset-x ${params['glass.paneShiftX']}`,
     `        offset-y ${params['glass.paneShiftY']}`,
+    `        key-light-color ${JSON.stringify(KEY_LIGHTS[params['glass.keyLight.color']])}`,
+    `        key-light-azimuth ${params['glass.keyLight.azimuth']}`,
     '    }',
     ...responseBlock(params, sources, prefix),
     '}',

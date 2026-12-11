@@ -10,6 +10,8 @@ glass.paneShiftX: 6
 glass.paneShiftY: 6
 glass.jellyFlex: 0.004
 glass.jellyRipple: 0.06
+glass.keyLight.color: warm-sun
+glass.keyLight.azimuth: 135
 glass.focusSplit: true
 glass.backdropBlur: false
 glass.inactive.backdropBlur: false

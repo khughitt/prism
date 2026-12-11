@@ -97,7 +97,7 @@ test('the shipped rack loads against the shipped defs, schema, and dry file', ()
     dry: loadDry(integrationsDir()), nodes: nodeMap(loadManifests(integrationsDir(), shippedDefs)),
   });
   assert.equal(rack.group, 'Focus');
-  assert.deepEqual(rack.shared, ['slab', 'ripple', 'ring']);
+  assert.deepEqual(rack.shared, ['slab', 'ripple', 'ring', 'glint']);
   assert.deepEqual(rack.devices.map((d) => d.device), [
     'backdrop', 'distortion', 'refraction', 'fringing', 'directionalBlur', 'saturation', 'noise', 'tint', 'aurora',
     'reflection', 'edgeHighlight', 'iridescence',

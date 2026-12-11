@@ -8,7 +8,7 @@
 # visible parameter in the group other than its header toggle must belong to
 # exactly one device.
 group: Focus
-shared: [slab, ripple, ring]
+shared: [slab, ripple, ring, glint]
 devices:
   - device: backdrop
     label: Backdrop

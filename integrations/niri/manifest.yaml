@@ -35,6 +35,8 @@ binds:
   - {param: glass.inactive.backdropBlur, node: backdrop-blur, liveness: reload}
   - {param: glass.jellyFlex, node: jelly-flex, liveness: reload}
   - {param: glass.jellyRipple, node: jelly-ripple, liveness: reload}
+  - {param: glass.keyLight.color, node: key-light-color, liveness: reload}
+  - {param: glass.keyLight.azimuth, node: key-light-azimuth, liveness: reload}
   - {param: glass.focusSplit, liveness: reload}
   - {param: glass.inactive.roughness, node: roughness, liveness: reload}
   - {param: glass.inactive.attenuationDistance, node: attenuation-distance, liveness: reload}

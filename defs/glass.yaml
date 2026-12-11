@@ -61,6 +61,26 @@
   neutral: 0
   ui: {group: Glass, control: slider, step: 0.005, label: Ripple, order: 110, display: normalized}
   description: Ripple strength of the jelly pane motion
+# The key light: the one light the glass edge reflects (niri's key-light-color
+# and key-light-azimuth), and the point a signal's attention light rests at.
+# niri takes any colour; prism offers the three the owner judged on
+# niri-material's key-light sheet, and familiar, which rests on the warm sun
+# and has niri turn each window's light toward its signal accent
+# (the response's key-light-accent).
+- key: glass.keyLight.color
+  type: enum
+  values: [white, warm-sun, lantern, familiar]
+  default: warm-sun
+  neutral: white
+  ui: {group: Glass, control: select, label: Key light, order: 120}
+  description: "Colour of the light the glass edge reflects: white, a warm sun, an amber lantern, or familiar, which colours each terminal's light with its agent session's hue and rests windows without a session on the warm sun"
+- key: glass.keyLight.azimuth
+  type: int
+  range: [0, 360]
+  default: 135
+  neutral: 315
+  ui: {group: Glass, control: slider, step: 5, label: Light direction, order: 122, unit: °}
+  description: "Side the key light comes from, in degrees clockwise from up: 0 is above, 90 the right, 135 the bottom right and 315 the top left. It moves the lit side of the glass edge and the point where a signal's attention light rests on the rim"
 
 # Focus: one row per optic, a focused and an unfocused value each
 # The one parameter bulk neutral leaves alone: the split is panel structure, not
