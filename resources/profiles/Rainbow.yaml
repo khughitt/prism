@@ -81,8 +81,8 @@ glass.ring.rest: 1
 glass.ring.accent: 1
 glass.ring.edgeTint: true
 glass.attention.intensity: 1
-glass.attention.softness: 48
-glass.attention.width: 0
+glass.attention.softness: 24
+glass.attention.width: 3
 glass.attention.travel: 0.25
 glass.attention.rate: 1
 terminal.background.opacity.active: 0
