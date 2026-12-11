@@ -74,6 +74,7 @@ test('shipped presentation is a Glass section, a Focus matrix, and a Ring sectio
     'glass.ring.edgeTint',
     'glass.attention.intensity',
     'glass.attention.softness',
+    'glass.attention.width',
     'glass.attention.travel',
     'glass.attention.rate',
   ]);
@@ -205,6 +206,7 @@ test('the Ring reads band, signal accent, then focus light, each heading naming 
     ['glass.ring.edgeTint', 'Attention light — any window with a signal'],
     ['glass.attention.intensity', 'Attention light — any window with a signal'],
     ['glass.attention.softness', 'Attention light — any window with a signal'],
+    ['glass.attention.width', 'Attention light — any window with a signal'],
     ['glass.attention.travel', 'Attention light — any window with a signal'],
     ['glass.attention.rate', 'Attention light — any window with a signal'],
   ]);

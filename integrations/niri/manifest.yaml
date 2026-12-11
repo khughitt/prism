@@ -87,6 +87,7 @@ binds:
   - {param: glass.ring.edgeTint, liveness: reload}
   - {param: glass.attention.intensity, liveness: reload}
   - {param: glass.attention.softness, liveness: reload}
+  - {param: glass.attention.width, liveness: reload}
   - {param: glass.attention.travel, liveness: reload}
   - {param: glass.attention.rate, liveness: reload}
   - {param: shell.remap, liveness: reload}

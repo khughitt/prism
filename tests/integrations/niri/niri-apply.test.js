@@ -68,6 +68,7 @@ const PARAMS = {
   'glass.ring.edgeTint': false,
   'glass.attention.intensity': 1,
   'glass.attention.softness': 48,
+  'glass.attention.width': 0,
   'glass.attention.travel': 0.25,
   'glass.attention.rate': 1,
 

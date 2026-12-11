@@ -99,6 +99,7 @@ const resolved = { params: {
   'glass.ring.edgeTint': false,
   'glass.attention.intensity': 1.5,
   'glass.attention.softness': 64,
+  'glass.attention.width': 3,
   'glass.attention.travel': 0.4,
   'glass.attention.rate': 0.5,
 } };
@@ -147,6 +148,7 @@ material "terminal-glass" {
         attention "none"
         attention-intensity 1.5
         attention-softness 64
+        attention-width 3
         attention-travel 0.4
         attention-rate 0.5
         ring-color "#f2c14e"
@@ -196,6 +198,7 @@ material "terminal-glass-inactive" {
         attention "none"
         attention-intensity 1.5
         attention-softness 64
+        attention-width 3
         attention-travel 0.4
         attention-rate 0.5
         ring-color "#f2c14e"
@@ -271,6 +274,7 @@ material "terminal-glass" {
         attention "none"
         attention-intensity 1.5
         attention-softness 64
+        attention-width 3
         attention-travel 0.4
         attention-rate 0.5
         ring-color "#f2c14e"
@@ -735,7 +739,7 @@ test('the shipped edge optics are the owner-picked starting values in both mater
 test('both materials carry the same response block', () => {
   const kdl = renderNiriFragment(resolved);
   const block = '    response "default" {\n        accent "none"\n        focus "ring-light"\n        attention "none"\n'
-    + '        attention-intensity 1.5\n        attention-softness 64\n'
+    + '        attention-intensity 1.5\n        attention-softness 64\n        attention-width 3\n'
     + '        attention-travel 0.4\n        attention-rate 0.5\n'
     + '        ring-color "#f2c14e"\n        ring-beam-speed 450\n'
     + '        ring-beam-noise 0.4\n        ring-beam-noise-hz 2.5\n        ring-beam-decay 1800\n'
@@ -767,6 +771,7 @@ test('the resolved shipped defaults reach both material response blocks', () => 
   assert.equal(count(kdl, 'attention "rim-orbit"'), 2, kdl);
   assert.equal(count(kdl, 'attention-intensity 1\n'), 2, kdl);
   assert.equal(count(kdl, 'attention-softness 48\n'), 2, kdl);
+  assert.equal(count(kdl, 'attention-width 0\n'), 2, kdl);
   assert.equal(count(kdl, 'attention-travel 0.25\n'), 2, kdl);
   assert.equal(count(kdl, 'attention-rate 1\n'), 2, kdl);
 });

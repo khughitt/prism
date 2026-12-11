@@ -48,6 +48,7 @@ function responseBlock(params, sources, prefix) {
     `        attention ${JSON.stringify(params['glass.ring.edgeTint'] ? 'rim-orbit' : 'none')}`,
     `        attention-intensity ${params['glass.attention.intensity']}`,
     `        attention-softness ${params['glass.attention.softness']}`,
+    `        attention-width ${params['glass.attention.width']}`,
     `        attention-travel ${params['glass.attention.travel']}`,
     `        attention-rate ${params['glass.attention.rate']}`,
     `        ring-color ${JSON.stringify(color)}`,
