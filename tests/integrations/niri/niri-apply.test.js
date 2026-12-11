@@ -276,7 +276,8 @@ test('probe-material names niri-material and what is installed', (t) => {
 // The case three shipped packages were in: they knew `material`, and predated the
 // type= prism emits on noise. A probe of a minimal block says yes and apply then
 // fails, so the probe is the fragment the sink writes, rendered from the same code.
-for (const property of ['type=', 'iridescence', 'aurora', 'bevel-profile', 'reflection', 'edge-highlight', 'accent-tint']) test(`probe-material rejects a build too old for ${property}`, (t) => {
+for (const property of ['type=', 'iridescence', 'aurora', 'bevel-profile', 'reflection', 'edge-highlight', 'accent-tint',
+  'key-light-accent']) test(`probe-material rejects a build too old for ${property}`, (t) => {
   const { dir } = fixture(t);
   const probe = fileURLToPath(new URL('../../../integrations/niri/probe-material', import.meta.url));
 
