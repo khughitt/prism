@@ -56,8 +56,12 @@ const NATIVE = {
   'glass.jellyFlex': { range: [0, 0.02], default: 0.004 },
   'glass.jellyRipple': { range: [0, 0.5], default: 0.06 },
   'glass.ring.focus': { default: true },
-  // niri's attention defaults to rim-orbit, which Edge tint on emits.
+  // niri's attention defaults to rim-orbit, which Attention light on emits.
   'glass.ring.edgeTint': { default: true },
+  'glass.attention.intensity': { range: [0, 3], default: 1 },
+  'glass.attention.softness': { range: [1, 512], default: 48 },
+  'glass.attention.travel': { range: [0, 1], default: 0.25 },
+  'glass.attention.rate': { range: [0, 4], default: 1 },
   'glass.ring.color': { default: '#ccccff' },
   'glass.ring.beamSpeed': { range: [0, 5000], default: 300 },
   'glass.ring.beamNoise': { range: [0, 1], default: 0 },
@@ -465,6 +469,7 @@ test('everything outside the matrix is shared glass', () => {
     'glass.ring.beamSpeed', 'glass.ring.beamNoise', 'glass.ring.beamNoiseHz', 'glass.ring.decay',
     'glass.ring.gap', 'glass.ring.width', 'glass.ring.glow', 'glass.ring.rest',
     'glass.ring.accent', 'glass.ring.edgeTint',
+    'glass.attention.intensity', 'glass.attention.softness', 'glass.attention.travel', 'glass.attention.rate',
     'glass.lightIor',
   ].sort());
   const groups = Object.fromEntries(shared.map((key) => [key, defs.get(key).ui.group]));
@@ -488,6 +493,10 @@ test('everything outside the matrix is shared glass', () => {
     'glass.ring.rest': 'Ring',
     'glass.ring.accent': 'Ring',
     'glass.ring.edgeTint': 'Ring',
+    'glass.attention.intensity': 'Ring',
+    'glass.attention.softness': 'Ring',
+    'glass.attention.travel': 'Ring',
+    'glass.attention.rate': 'Ring',
     'glass.lightIor': 'Ring',
   });
 });
@@ -535,6 +544,8 @@ const NEUTRAL = {
   'glass.ring.color': '#ccccff', 'glass.ring.beamSpeed': 300, 'glass.ring.beamNoise': 0,
   'glass.ring.beamNoiseHz': 3, 'glass.ring.decay': 0, 'glass.ring.gap': 8, 'glass.ring.width': 2.6, 'glass.ring.glow': 1,
   'glass.ring.rest': 1, 'glass.ring.accent': 1, 'glass.ring.edgeTint': true,
+  'glass.attention.intensity': 1, 'glass.attention.softness': 48, 'glass.attention.travel': 0.25,
+  'glass.attention.rate': 1,
   'glass.lightIor': 6,
 };
 

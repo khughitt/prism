@@ -97,6 +97,10 @@ const resolved = { params: {
   'glass.ring.rest': 0.5,
   'glass.ring.accent': 0.25,
   'glass.ring.edgeTint': false,
+  'glass.attention.intensity': 1.5,
+  'glass.attention.softness': 64,
+  'glass.attention.travel': 0.4,
+  'glass.attention.rate': 0.5,
 } };
 
 const with_ = (overrides) => ({ params: { ...resolved.params, ...overrides } });
@@ -141,6 +145,10 @@ material "terminal-glass" {
         accent "none"
         focus "ring-light"
         attention "none"
+        attention-intensity 1.5
+        attention-softness 64
+        attention-travel 0.4
+        attention-rate 0.5
         ring-color "#f2c14e"
         ring-beam-speed 450
         ring-beam-noise 0.4
@@ -186,6 +194,10 @@ material "terminal-glass-inactive" {
         accent "none"
         focus "ring-light"
         attention "none"
+        attention-intensity 1.5
+        attention-softness 64
+        attention-travel 0.4
+        attention-rate 0.5
         ring-color "#f2c14e"
         ring-beam-speed 450
         ring-beam-noise 0.4
@@ -257,6 +269,10 @@ material "terminal-glass" {
         accent "none"
         focus "ring-light"
         attention "none"
+        attention-intensity 1.5
+        attention-softness 64
+        attention-travel 0.4
+        attention-rate 0.5
         ring-color "#f2c14e"
         ring-beam-speed 450
         ring-beam-noise 0.4
@@ -719,6 +735,8 @@ test('the shipped edge optics are the owner-picked starting values in both mater
 test('both materials carry the same response block', () => {
   const kdl = renderNiriFragment(resolved);
   const block = '    response "default" {\n        accent "none"\n        focus "ring-light"\n        attention "none"\n'
+    + '        attention-intensity 1.5\n        attention-softness 64\n'
+    + '        attention-travel 0.4\n        attention-rate 0.5\n'
     + '        ring-color "#f2c14e"\n        ring-beam-speed 450\n'
     + '        ring-beam-noise 0.4\n        ring-beam-noise-hz 2.5\n        ring-beam-decay 1800\n'
     + '        ring-gap 10\n'
@@ -747,6 +765,10 @@ test('the resolved shipped defaults reach both material response blocks', () => 
   assert.equal(count(kdl, 'ring-rest 1'), 2, kdl);
   assert.equal(count(kdl, 'ring-accent 1'), 2, kdl);
   assert.equal(count(kdl, 'attention "rim-orbit"'), 2, kdl);
+  assert.equal(count(kdl, 'attention-intensity 1\n'), 2, kdl);
+  assert.equal(count(kdl, 'attention-softness 48\n'), 2, kdl);
+  assert.equal(count(kdl, 'attention-travel 0.25\n'), 2, kdl);
+  assert.equal(count(kdl, 'attention-rate 1\n'), 2, kdl);
 });
 
 test('the focus light switches off without touching the rest of the response', () => {
