@@ -59,8 +59,8 @@ const NATIVE = {
   // niri's attention defaults to rim-orbit, which Attention light on emits.
   'glass.ring.edgeTint': { default: true },
   'glass.attention.intensity': { range: [0, 3], default: 1 },
-  'glass.attention.softness': { range: [1, 512], default: 48 },
-  'glass.attention.width': { range: [0, 64], default: 0 },
+  'glass.attention.softness': { range: [1, 512], default: 24 },
+  'glass.attention.width': { range: [0, 64], default: 3 },
   'glass.attention.travel': { range: [0, 1], default: 0.25 },
   'glass.attention.rate': { range: [0, 4], default: 1 },
   'glass.ring.color': { default: '#ccccff' },
@@ -547,7 +547,7 @@ const NEUTRAL = {
   'glass.ring.color': '#ccccff', 'glass.ring.beamSpeed': 300, 'glass.ring.beamNoise': 0,
   'glass.ring.beamNoiseHz': 3, 'glass.ring.decay': 0, 'glass.ring.gap': 8, 'glass.ring.width': 2.6, 'glass.ring.glow': 1,
   'glass.ring.rest': 1, 'glass.ring.accent': 1, 'glass.ring.edgeTint': true,
-  'glass.attention.intensity': 1, 'glass.attention.softness': 48, 'glass.attention.width': 0,
+  'glass.attention.intensity': 1, 'glass.attention.softness': 24, 'glass.attention.width': 3,
   'glass.attention.travel': 0.25, 'glass.attention.rate': 1,
   'glass.lightIor': 6,
 };

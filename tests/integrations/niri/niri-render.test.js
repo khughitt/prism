@@ -770,8 +770,8 @@ test('the resolved shipped defaults reach both material response blocks', () => 
   assert.equal(count(kdl, 'ring-accent 1'), 2, kdl);
   assert.equal(count(kdl, 'attention "rim-orbit"'), 2, kdl);
   assert.equal(count(kdl, 'attention-intensity 1\n'), 2, kdl);
-  assert.equal(count(kdl, 'attention-softness 48\n'), 2, kdl);
-  assert.equal(count(kdl, 'attention-width 0\n'), 2, kdl);
+  assert.equal(count(kdl, 'attention-softness 24\n'), 2, kdl);
+  assert.equal(count(kdl, 'attention-width 3\n'), 2, kdl);
   assert.equal(count(kdl, 'attention-travel 0.25\n'), 2, kdl);
   assert.equal(count(kdl, 'attention-rate 1\n'), 2, kdl);
 });

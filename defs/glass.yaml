@@ -587,15 +587,15 @@
 - key: glass.attention.softness
   type: float
   range: [1, 512]
-  default: 48
-  neutral: 48
+  default: 24
+  neutral: 24
   ui: {group: Ring, control: slider, step: 1, label: Softness, order: 574, unit: px, subgroup: Attention light — any window with a signal}
   description: Radius of the attention light along the rim in pixels, the distance at which it has faded to about 0.6 of its centre; with Width 0 it fades into the glass by the same radius
 - key: glass.attention.width
   type: float
   range: [0, 64]
-  default: 0
-  neutral: 0
+  default: 3
+  neutral: 3
   ui: {group: Ring, control: slider, step: 0.5, label: Width, order: 575, unit: px, subgroup: Attention light — any window with a signal}
   description: Radius of the attention light across the rim in pixels, centred on the rim's middle line so it fades out before either edge; it never exceeds a sixth of the rim's width. 0 leaves the light round, at full strength across the rim and cut at the window's outer edge
 - key: glass.attention.travel
