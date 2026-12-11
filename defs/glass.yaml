@@ -597,7 +597,7 @@
   default: 3
   neutral: 3
   ui: {group: Ring, control: slider, step: 0.5, label: Width, order: 575, unit: px, subgroup: Attention light — any window with a signal}
-  description: Radius of the attention light across the rim in pixels, centred on the rim's middle line so it fades out before either edge; it never exceeds a sixth of the rim's width. 0 leaves the light round, at full strength across the rim and cut at the window's outer edge
+  description: Radius of the attention light across the rim in pixels, centred on the rim's middle line so it fades out before either edge; it never exceeds a sixth of the rim's width, so a larger value changes nothing and with Edge bevel 0 no light shows. 0 leaves the light round, at full strength across the rim and cut at the window's outer edge
 - key: glass.attention.travel
   type: float
   range: [0, 1]
