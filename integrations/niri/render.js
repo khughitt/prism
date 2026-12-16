@@ -42,6 +42,12 @@ const KEY_LIGHTS = {
 
 const familiarKeyLight = (params) => params['glass.keyLight.color'] === 'familiar';
 
+// The switch is intensity 0, niri's own dark key light. The colour and the
+// direction are still written: niri's attention light reads both, and it has
+// its own switch.
+const keyLightIntensity = (params) => (params['glass.keyLight.enabled']
+  ? params['glass.keyLight.intensity'] : 0);
+
 // niri-material refuses a positive attention-rate below 0.01 (a swing no
 // deadline can carry), and with it the whole config. The slider's step never
 // lands there; a hand-written value does, and is written as the slowest
@@ -121,6 +127,7 @@ function definition(name, params, glass, sources, prefix) {
     `        offset-x ${params['glass.paneShiftX']}`,
     `        offset-y ${params['glass.paneShiftY']}`,
     `        key-light-color ${JSON.stringify(KEY_LIGHTS[params['glass.keyLight.color']])}`,
+    `        key-light-intensity ${keyLightIntensity(params)}`,
     `        key-light-azimuth ${params['glass.keyLight.azimuth']}`,
     '    }',
     ...responseBlock(params, sources, prefix),

@@ -42,7 +42,9 @@ const resolved = { params: {
   'glass.backdropBlur': true,
   'glass.jellyFlex': 0.0038,
   'glass.jellyRipple': 0.15,
+  'glass.keyLight.enabled': true,
   'glass.keyLight.color': 'lantern',
+  'glass.keyLight.intensity': 0.8,
   'glass.keyLight.azimuth': 200,
   'glass.focusSplit': true,
   'glass.inactive.roughness': 0.5,
@@ -144,6 +146,7 @@ material "terminal-glass" {
         offset-x 4
         offset-y 4
         key-light-color "#ff9a3c"
+        key-light-intensity 0.8
         key-light-azimuth 200
     }
     response "default" {
@@ -196,6 +199,7 @@ material "terminal-glass-inactive" {
         offset-x 4
         offset-y 4
         key-light-color "#ff9a3c"
+        key-light-intensity 0.8
         key-light-azimuth 200
     }
     response "default" {
@@ -274,6 +278,7 @@ material "terminal-glass" {
         offset-x 4
         offset-y 4
         key-light-color "#ff9a3c"
+        key-light-intensity 0.8
         key-light-azimuth 200
     }
     response "default" {
@@ -385,7 +390,7 @@ test('the material definition carries every supported native parameter', () => {
     'jelly-flex 0.0038',
     'jelly-ripple 0.15', 'bevel 9', 'bevel-profile 2.5', 'offset-x 4', 'offset-y 4',
     'reflection 0.6', 'edge-highlight 0.2',
-    'key-light-color "#ff9a3c"', 'key-light-azimuth 200',
+    'key-light-color "#ff9a3c"', 'key-light-intensity 0.8', 'key-light-azimuth 200',
   ]) {
     assert.ok(kdl.includes(`        ${line}\n`), `missing glass line: ${line}`);
   }
@@ -784,6 +789,7 @@ test('the resolved shipped defaults reach both material response blocks', () => 
   assert.equal(count(kdl, 'attention-travel 0.25\n'), 2, kdl);
   assert.equal(count(kdl, 'attention-rate 1\n'), 2, kdl);
   assert.equal(count(kdl, 'key-light-color "#ffd9a0"\n'), 2, 'the warm sun');
+  assert.equal(count(kdl, 'key-light-intensity 1\n'), 2, 'at the strength niri calls neutral');
   assert.equal(count(kdl, 'key-light-azimuth 135\n'), 2, 'from the bottom right');
   assert.equal(count(kdl, 'key-light-accent'), 0, 'the session hue only under familiar');
 });
@@ -843,6 +849,19 @@ test('each key light colour is the one the owner judged, in both materials', () 
   const unsplit = renderNiriFragment(with_({ 'glass.focusSplit': false }));
   assert.equal(count(unsplit, 'key-light-color "#ff9a3c"'), 1);
   assert.equal(count(unsplit, 'key-light-azimuth 200'), 1);
+});
+
+test('the key light switch writes intensity 0 into both materials and nothing else', () => {
+  for (const choice of ['lantern', 'familiar']) {
+    const on = renderNiriFragment(with_({ 'glass.keyLight.color': choice }));
+    const off = renderNiriFragment(with_({ 'glass.keyLight.color': choice, 'glass.keyLight.enabled': false }));
+    assert.equal(count(on, 'key-light-intensity 0.8\n'), 2, choice);
+    assert.equal(off, on.replaceAll('key-light-intensity 0.8\n', 'key-light-intensity 0\n'),
+      `${choice}: color and direction stay, since the attention light reads them`);
+  }
+  const zero = renderNiriFragment(with_({ 'glass.keyLight.intensity': 0 }));
+  assert.equal(zero, renderNiriFragment(with_({ 'glass.keyLight.enabled': false })),
+    'intensity 0 is the same dark light');
 });
 
 test('the familiar key light rests on the warm sun and takes each window\'s session hue', () => {
@@ -1057,7 +1076,7 @@ test('every manifest node is owned by a stage', () => {
     'glass.anisotropicBlur', 'glass.distortion', 'glass.distortionScale', 'glass.iridescence', 'glass.aurora',
     'glass.auroraDriftHz', 'glass.auroraColorA', 'glass.auroraColorB', 'glass.paneLip', 'glass.paneShiftX',
     'glass.paneShiftY', 'glass.jellyFlex', 'glass.jellyRipple', 'glass.lightIor',
-    'glass.keyLight.color', 'glass.keyLight.azimuth',
+    'glass.keyLight.color', 'glass.keyLight.intensity', 'glass.keyLight.azimuth',
     'glass.inactive.ior', 'glass.inactive.thickness', 'glass.inactive.roughness', 'glass.inactive.noise',
   ]) {
     assert.ok(nodes.has(key), `${key} has no node in the niri manifest`);
@@ -1068,6 +1087,7 @@ test('every manifest node is owned by a stage', () => {
   assert.equal(nodes.get('glass.paneLip'), 'bevel');
   assert.equal(nodes.has('glass.tintSource'), false);
   assert.equal(nodes.has('glass.bypass.noise'), false);
+  assert.equal(nodes.has('glass.keyLight.enabled'), false, 'the switch writes the intensity node its slider owns');
   assert.equal(nodes.has('glass.ring.gap'), false, 'ring keys write response fields, not parameters');
 });
 
@@ -1144,7 +1164,7 @@ test('the remap names the missing validated family contract', () => {
 // Every case through a real niri-material build. Hosted CI and hosts without a
 // build skip it; point NIRI_MATERIAL_NIRI at a niri-material `niri` to run it.
 const realNiri = process.env.NIRI_MATERIAL_NIRI;
-test('every key light choice is a fragment niri-material accepts', {
+test('every key light choice, strength and the switch is a fragment niri-material accepts', {
   skip: realNiri ? false : 'NIRI_MATERIAL_NIRI does not name a niri-material build',
 }, (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-key-light-validate-'));
@@ -1156,6 +1176,12 @@ test('every key light choice is a fragment niri-material accepts', {
         'glass.keyLight.azimuth': azimuth })));
       execFileSync(realNiri, ['validate', '-c', file], { stdio: 'pipe' });
     }
+  }
+  const { range } = loadDefs(defsDir()).get('glass.keyLight.intensity');
+  for (const light of [{ 'glass.keyLight.enabled': false },
+    ...range.map((intensity) => ({ 'glass.keyLight.intensity': intensity }))]) {
+    fs.writeFileSync(file, renderNiriFragment(with_(light)));
+    execFileSync(realNiri, ['validate', '-c', file], { stdio: 'pipe' });
   }
 });
 

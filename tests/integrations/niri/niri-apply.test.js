@@ -42,7 +42,9 @@ const PARAMS = {
   'glass.backdropBlur': true,
   'glass.jellyFlex': 0.0038,
   'glass.jellyRipple': 0.15,
+  'glass.keyLight.enabled': true,
   'glass.keyLight.color': 'warm-sun',
+  'glass.keyLight.intensity': 1,
   'glass.keyLight.azimuth': 135,
   'glass.noise': 0,
   'glass.noiseType': 'fine',
@@ -277,7 +279,7 @@ test('probe-material names niri-material and what is installed', (t) => {
 // type= prism emits on noise. A probe of a minimal block says yes and apply then
 // fails, so the probe is the fragment the sink writes, rendered from the same code.
 for (const property of ['type=', 'iridescence', 'aurora', 'bevel-profile', 'reflection', 'edge-highlight', 'accent-tint',
-  'key-light-accent']) test(`probe-material rejects a build too old for ${property}`, (t) => {
+  'key-light-accent', 'key-light-intensity']) test(`probe-material rejects a build too old for ${property}`, (t) => {
   const { dir } = fixture(t);
   const probe = fileURLToPath(new URL('../../../integrations/niri/probe-material', import.meta.url));
 

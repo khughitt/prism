@@ -341,8 +341,8 @@ end
 M.familyColors = { source = "#5b9cf6", geometry = "#c78bfa", transmission = "#4fd1c5", light = "#f6e05e", post = "#f6ad55" }
 
 -- One theme role per section, so a group is findable without reading its
--- header. Roles resolve against the live theme; the cycle is longer than the
--- panel's section count, so no two sections ever share a color.
+-- header. Roles resolve against the live theme; the cycle repeats after three
+-- sections, so neighbors never share a color.
 M.sectionColors = { "primary", "secondary", "tertiary" }
 
 function M.sectionColor(index)

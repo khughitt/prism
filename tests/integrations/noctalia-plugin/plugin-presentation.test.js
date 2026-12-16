@@ -5,7 +5,7 @@ import test from 'node:test';
 import { loadDefs } from '../../../src/defs.js';
 import { defsDir } from '../../../src/paths.js';
 
-test('shipped presentation is a Glass section, a Focus matrix, and a Ring section', () => {
+test('shipped presentation is Glass and Lighting sections, a Focus matrix, and a Ring section', () => {
   const defs = [...loadDefs(defsDir()).values()];
   const visible = defs.filter((def) => def.ui.control !== 'none');
   const ordered = visible.slice().sort((a, b) => a.ui.order - b.ui.order);
@@ -23,9 +23,17 @@ test('shipped presentation is a Glass section, a Focus matrix, and a Ring sectio
     'glass.paneShiftY',
     'glass.jellyFlex',
     'glass.jellyRipple',
+  ]);
+
+  const lighting = ordered.filter((def) => def.ui.group === 'Lighting');
+  assert.deepEqual(lighting.map((def) => def.key), [
+    'glass.keyLight.enabled',
     'glass.keyLight.color',
+    'glass.keyLight.intensity',
     'glass.keyLight.azimuth',
   ]);
+  assert.equal(lighting.find((def) => def.ui.header === true).key,
+    'glass.keyLight.enabled', 'the light switch heads the section');
 
   const focus = ordered.filter((def) => def.ui.group === 'Focus');
   assert.equal(focus[0].key, 'glass.focusSplit');
@@ -84,11 +92,13 @@ test('shipped presentation is a Glass section, a Focus matrix, and a Ring sectio
     'glass.ring.focus', 'the light switch heads the section');
 
   const groups = new Set(visible.map((def) => def.ui.group));
-  assert.deepEqual([...groups].sort(), ['Focus', 'Glass', 'Ring', 'Title']);
+  assert.deepEqual([...groups].sort(), ['Focus', 'Glass', 'Lighting', 'Ring', 'Title']);
   assert.equal(visible.length,
-    1 + glass.length + 1 + rows.reduce((n, row) => n + (row.single ? 1 : 2), 0) + ring.length);
-  assert.ok(ordered.filter((def) => def.ui.group === 'Glass').every((def) => def.ui.order < focus[0].ui.order),
-    'the Glass section precedes the Focus section');
+    1 + glass.length + lighting.length + 1 + rows.reduce((n, row) => n + (row.single ? 1 : 2), 0) + ring.length);
+  assert.ok(ordered.filter((def) => def.ui.group === 'Glass').every((def) => def.ui.order < lighting[0].ui.order),
+    'the Glass section precedes the Lighting section');
+  assert.ok(lighting.every((def) => def.ui.order < focus[0].ui.order),
+    'the Lighting section precedes the Focus section');
   const ringDefs = ordered.filter((def) => def.ui.group === 'Ring');
   assert.ok(focus.every((def) => def.ui.order < ringDefs[0].ui.order),
     'the Focus section precedes the Ring section');

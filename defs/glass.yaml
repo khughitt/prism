@@ -61,8 +61,20 @@
   neutral: 0
   ui: {group: Glass, control: slider, step: 0.005, label: Ripple, order: 110, display: normalized}
   description: Ripple strength of the jelly pane motion
-# The key light: the one light the glass edge reflects (niri's key-light-color
-# and key-light-azimuth), and the point a signal's attention light rests at.
+
+# Lighting: the key light, the one light the glass edge reflects (niri's
+# key-light-color, key-light-intensity and key-light-azimuth), shared by both
+# focus states. Its direction is also the point a signal's attention light
+# rests at, and its colour is that light's when the signal has no hue; the
+# attention light keeps its own switch and brightness in Ring, so neither
+# Key light off nor a low intensity hides a window that asks for attention.
+# Off is intensity 0 in the niri sink, so the values here keep their numbers.
+- key: glass.keyLight.enabled
+  type: bool
+  default: true
+  neutral: true
+  ui: {group: Lighting, control: toggle, label: Key light, order: 150, header: true}
+  description: Light the glass edge; off removes the edge glint and the edge highlight while their values keep their numbers. The attention light of a window with a signal has its own switch and stays
 # niri takes any colour; prism offers the three the owner judged on
 # niri-material's key-light sheet, and familiar, which rests on the warm sun
 # and has niri turn each window's light toward its signal accent
@@ -72,14 +84,21 @@
   values: [white, warm-sun, lantern, familiar]
   default: warm-sun
   neutral: white
-  ui: {group: Glass, control: select, label: Key light, order: 120}
+  ui: {group: Lighting, control: select, label: Light color, order: 152}
   description: "Colour of the light the glass edge reflects: white, a warm sun, an amber lantern, or familiar, which colours each terminal's light with its agent session's hue and rests windows without a session on the warm sun"
+- key: glass.keyLight.intensity
+  type: float
+  range: [0, 3]
+  default: 1
+  neutral: 1
+  ui: {group: Lighting, control: slider, step: 0.05, label: Light intensity, order: 154}
+  description: Brightness of the light the glass edge reflects, for the edge glint and the edge highlight together; 1 is the light's own color, 0 is dark, and the attention light is unaffected
 - key: glass.keyLight.azimuth
   type: int
   range: [0, 360]
   default: 135
   neutral: 315
-  ui: {group: Glass, control: slider, step: 5, label: Light direction, order: 122, unit: °}
+  ui: {group: Lighting, control: slider, step: 5, label: Light direction, order: 156, unit: °}
   description: "Side the key light comes from, in degrees clockwise from up: 0 is above, 90 the right, 135 the bottom right and 315 the top left. It moves the lit side of the glass edge and the point where a signal's attention light rests on the rim"
 
 # Focus: one row per optic, a focused and an unfocused value each

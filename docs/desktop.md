@@ -17,9 +17,9 @@ desktop acceptance for every host or shell version.
 
 Use [niri-material](https://github.com/khughitt/niri-material), not stock niri.
 The installed build must accept the material properties Prism emits, including
-`accent-tint` and `key-light-accent`; an older material build fails the capability
-probe for every glass apply, regardless of tint source or key light. Manual tint
-cannot repair this incompatibility.
+`accent-tint`, `key-light-accent` and `key-light-intensity`; an older material build
+fails the capability probe for every glass apply, regardless of tint source or key
+light. Manual tint cannot repair this incompatibility.
 Run `prism requirements` and `prism doctor` to see the probe's diagnostic.
 
 Include the generated state-directory file in niri's config:
