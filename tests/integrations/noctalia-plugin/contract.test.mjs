@@ -394,6 +394,22 @@ test('pair controls reconcile real CLI transitions, locality, guards, and replac
     });
 });
 
+test('a moved chain reaches the panel: shared grain, unplaced devices, and who set the order', () => {
+  const shared = 'One amount per output: this grain is shared by focused and unfocused glass';
+  const moved = describeStore({ base: { 'glass.chain': { source: ['noise'], transmit: ['tint'], film: [] } } });
+  const [fresh, report] = inspectModels([describeStore({}), moved]);
+  assert.equal(fresh.labels[shared], undefined);
+  assert.equal(fresh.cells['glass.inactive.noise'].kind, 'slider');
+
+  assert.equal(report.error, undefined);
+  assert.equal(report.labels[shared], true);
+  assert.equal(report.cells['glass.noise'].kind, 'slider');
+  assert.equal(report.cells['glass.inactive.noise'], undefined);
+  assert.equal(report.cells['glass.saturation'], undefined, 'an unplaced device has no card');
+  assert.equal(report.labels['Not in the chain: no effect'], true);
+  assert.equal(report.labels['Order from base'], true);
+});
+
 test('each tint source shows its own controls: pickers under manual, mix under noctalia, session hue under familiar', () => {
   for (const source of ['familiar', 'noctalia', 'manual']) {
     const model = describeStore({ base: { 'glass.tintSource': source } });

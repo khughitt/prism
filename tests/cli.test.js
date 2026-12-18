@@ -188,7 +188,7 @@ test('describe carries the resolved rack', async (t) => {
     'reflection', 'edgeHighlight', 'iridescence',
   ]);
   assert.deepEqual(rack.devices[3], {
-    device: 'fringing', label: 'Fringing', stage: 'fringing', mix: 'Fringing',
+    device: 'fringing', label: 'Fringing', movable: false, stage: 'fringing', mix: 'Fringing',
     rows: [], shared: [], bypass: 'glass.bypass.fringing',
     site: 'taps', scope: 'material', family: 'transmission', requires: 'refraction',
     interactions: [{ kind: 'requires', device: 'refraction', why: 'the glass.bypass.refraction dry entry writes chromatic-aberration', source: 'dry' }],
@@ -622,6 +622,29 @@ test('orphan keys: unset digs out, every other verb fails loudly', async () => {
   const absent = await runCaptured(['unset', 'never.existed'], { runner: () => {} });
   assert.notEqual(absent.code, 0);
   assert.match(absent.stderr, /unknown param never\.existed/);
+});
+
+test('describe builds the rack from the resolved chain, whatever layer holds it', async (t) => {
+  const restore = process.env.PRISM_INTEGRATIONS_DIR;
+  process.env.PRISM_INTEGRATIONS_DIR = fileURLToPath(new URL('../integrations/', import.meta.url));
+  t.after(async () => {
+    writeScratch({});
+    process.env.PRISM_INTEGRATIONS_DIR = restore;
+  });
+  for (const chain of [
+    { source: ['noise'], transmit: ['tint'], film: [] },
+    { source: [], transmit: [], film: [] },
+  ]) {
+    writeScratch({ 'glass.chain': chain });
+    let out = '';
+    assert.equal(await cli.run(['describe', '--json'], { runner: () => {}, print: (text) => { out += text; } }), 0);
+    const { rack, params } = JSON.parse(out);
+    assert.deepEqual(rack.chain, chain);
+    assert.deepEqual(params.find((p) => p.key === 'glass.chain').value, chain);
+    const placed = [...chain.source, ...chain.transmit, ...chain.film];
+    assert.deepEqual(rack.devices.filter((d) => d.movable).map((d) => d.device), placed);
+    assert.deepEqual(rack.unplaced.map((d) => d.device), ['saturation', 'noise', 'tint'].filter((id) => !placed.includes(id)));
+  }
 });
 
 test('a chain round-trips as JSON, and unset recovers a scratch chain no grammar accepts', async () => {

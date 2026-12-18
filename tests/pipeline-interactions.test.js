@@ -17,7 +17,7 @@ const END = '<!-- interactions:end -->';
 
 test('the structural block of the interaction document is generated', () => {
   const defs = loadDefs(defsDir());
-  const rack = loadRack(defsDir(), defs, { dry: loadDry(integrationsDir()), nodes: nodeMap(loadManifests(integrationsDir(), defs)) });
+  const rack = loadRack(defsDir(), defs, { dry: loadDry(integrationsDir()), nodes: nodeMap(loadManifests(integrationsDir(), defs)), chain: defs.get('glass.chain').default });
   const expected = `\n${renderInteractions(rack)}\n`;
   const doc = fs.readFileSync(DOC, 'utf8');
   const a = doc.indexOf(BEGIN) + BEGIN.length;
@@ -32,7 +32,7 @@ test('the structural block of the interaction document is generated', () => {
 
 test('the table has one row per structural cell and keeps the decision', () => {
   const defs = loadDefs(defsDir());
-  const rack = loadRack(defsDir(), defs, { dry: loadDry(integrationsDir()), nodes: nodeMap(loadManifests(integrationsDir(), defs)) });
+  const rack = loadRack(defsDir(), defs, { dry: loadDry(integrationsDir()), nodes: nodeMap(loadManifests(integrationsDir(), defs)), chain: defs.get('glass.chain').default });
   const table = renderInteractions(rack);
   const rows = table.trim().split('\n').slice(2);
   assert.equal(rows.length, 3);

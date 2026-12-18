@@ -121,8 +121,11 @@ local function noteFocus(param)
   end
 end
 
+-- The source pass runs once per output, so a device there has one amount.
+local function perOutput(card) return card.scope == "output" end
+
 local function noteCardFocus(card)
-  noteFocus(card.mix.unfocused)
+  if not perOutput(card) then noteFocus(card.mix.unfocused) end
   noteFocus(card.mix.focused)
   if state.expanded[card.device] ~= true then return end
   noteFocus(card.bypass)
@@ -241,12 +244,14 @@ local function buildStructure(model, title, rack, sections)
     structure.digest[param.key] = noctalia.json.encode(param)
     ids["c:" .. param.key], ids["r:" .. param.key] = true, true
   end
-  for index, device in ipairs(model.rack.devices) do
-    local card = rack.cards[index]
-    structure.cardById[card.device] = card
-    structure.digest["device:" .. card.device] = noctalia.json.encode(device)
-    ids["h:" .. card.device], ids["d:" .. card.device] = true, true
-    for _, row in ipairs(card.rows) do ids["m:" .. rack.group .. "\0" .. row.row] = true end
+  for _, devices in ipairs({ model.rack.devices, model.rack.unplaced or {} }) do
+    for _, device in ipairs(devices) do
+      local card = rack.byId[tostring(device.device)]
+      structure.cardById[card.device] = card
+      structure.digest["device:" .. card.device] = noctalia.json.encode(device)
+      ids["h:" .. card.device], ids["d:" .. card.device] = true, true
+      for _, row in ipairs(card.rows) do ids["m:" .. rack.group .. "\0" .. row.row] = true end
+    end
   end
   structure.paramsOf[rack.group] = Presentation.rackParams(rack)
   ids["s:" .. rack.group] = true
@@ -889,11 +894,28 @@ local function deviceDigest(card)
   return state.structure.digest["device:" .. card.device]
 end
 
+-- A card's place is read live: the digest only says where describe put it. The
+-- card and its head both sign with this, so a render computes it once.
 local function cardHeadSignature(card, expanded)
-  return table.concat({
-    deviceDigest(card), sig(expanded), sig(card.bypassed), sig(card.silenced),
+  local id = "h:" .. card.device
+  local found = signatures[id]
+  if found ~= nil then return found end
+  found = table.concat({
+    deviceDigest(card), card.site or "", card.index or "", card.family, card.scope or "", sig(expanded), sig(card.bypassed), sig(card.silenced),
     cellSignature(card.bypass), cellSignature(card.mix.unfocused), cellSignature(card.mix.focused),
   }, "\2")
+  signatures[id] = found
+  return found
+end
+
+-- Where the unfocused amount would be, for a device with one amount per output.
+local function sharedAmountCell()
+  return ui.row({flexGrow = 1, align = "center"}, {
+    ui.label({
+      text = "One amount per output: this grain is shared by focused and unfocused glass",
+      fontSize = 11, color = "on_surface_variant", maxWidth = 220, maxLines = 3,
+    }),
+  })
 end
 
 -- The light, chevron and name, and the mix cells beside them.
@@ -901,7 +923,7 @@ local function retainedCardHead(card, expanded)
   return Retain.get(memo, "h:" .. card.device, cardHeadSignature(card, expanded), function()
     return ui.row({gap = 8, align = "center"}, {
       cardHead(card, expanded),
-      retainedCell(card.mix.unfocused, 1),
+      perOutput(card) and sharedAmountCell() or retainedCell(card.mix.unfocused, 1),
       ui.separator({orientation = "vertical", spacing = 4}),
       retainedCell(card.mix.focused, 1),
     })
@@ -927,7 +949,7 @@ local function deviceCard(card)
   local expanded = state.expanded[card.device] == true
   local mix = card.mix
   local children = { retainedCardHead(card, expanded) }
-  local hint = rowHint({card.bypass, mix.focused, mix.unfocused})
+  local hint = rowHint(perOutput(card) and {card.bypass, mix.focused} or {card.bypass, mix.focused, mix.unfocused})
   if hint then children[#children + 1] = ui.row({gap = 8, align = "center", justify = "end"}, {hint}) end
   for _, entry in ipairs(card.attenuatedBy) do
     children[#children + 1] = ui.row({gap = 8, align = "center", justify = "end"}, {
@@ -1092,14 +1114,33 @@ local function appendSection(children, section, color)
   end
 end
 
+-- Who set the order on screen. Only scratch can be unset, so only an edited
+-- order offers a reset.
+local function orderRow(group, chain)
+  local text = Presentation.orderLabel(chain)
+  if text == nil then return nil end
+  local children = {ui.label({text = text, fontSize = 11, color = "on_surface_variant"})}
+  if chain.edited then children[#children + 1] = resetButton(chain, chain.effectiveDrag ~= nil) end
+  return ui.row({key = group .. ":order", gap = 6, align = "center", paddingH = cardPadding}, children)
+end
+
+local function unplacedRow(card)
+  return ui.row({key = card.device .. ":unplaced", gap = 8, align = "center", paddingH = cardPadding}, {
+    ui.label({text = card.label, fontSize = 12, fontWeight = "bold", color = "on_surface_variant"}),
+    ui.label({text = Presentation.unplacedText(card), fontSize = 11, color = "on_surface_variant"}),
+  })
+end
+
 local function appendRack(children, rack, color)
   children[#children + 1] = ui.separator({spacing = 6, color = color})
   children[#children + 1] = retainedSectionHeader(rack.group, rack.header, state.structure.paramsOf[rack.group], color)
+  if rack.chain ~= nil then children[#children + 1] = orderRow(rack.group, rack.chain) end
   children[#children + 1] = matrixHeader(rack.group, cardPadding)
   for _, card in ipairs(rack.cards) do
     noteCardFocus(card)
     children[#children + 1] = retainedCard(card)
   end
+  for _, card in ipairs(rack.unplaced) do children[#children + 1] = unplacedRow(card) end
 end
 
 local function showNameError(text)

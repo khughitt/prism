@@ -4,8 +4,10 @@ import { parse } from 'yaml';
 import { loadPipeline } from './pipeline.js';
 
 // The rack names which pipeline stage each device controls (`stage` for a fixed
-// one, `optic` for a movable colour device) and how it is presented; the schema (defs/rack/pipeline.json) decides order, site, scope,
-// and family, and the sink's dry file decides which device requires which.
+// one, `optic` for a movable colour device) and how it is presented. The schema
+// (defs/rack/pipeline.json) decides a fixed device's order, site, scope and
+// family; the chain decides where each movable one sits; and the sink's dry file
+// decides which device requires which.
 // It lives one directory below the defs so loadDefs, which reads every .yaml
 // directly inside defs/ as a list of params, never sees it.
 const FIELDS = ['device', 'label', 'stage', 'optic', 'mix', 'rows', 'shared', 'bypass'];
@@ -29,13 +31,14 @@ export function familyOf(site) {
 }
 
 // `dry` is the sinks' dry tables (src/dry.js: bypass key to `{sink, fields}`),
-// `nodes` the prism-key-to-native-node map from the manifests (src/nodes.js).
-export function loadRack(dir, defs, { dry, nodes }) {
+// `nodes` the prism-key-to-native-node map from the manifests (src/nodes.js),
+// `chain` the resolved device order, which the store has already checked.
+export function loadRack(dir, defs, { dry, nodes, chain }) {
   const file = path.join(dir, 'rack', 'devices.yaml');
-  return validateRack(parse(fs.readFileSync(file, 'utf8')), defs, loadPipeline(dir), dry, nodes);
+  return validateRack(parse(fs.readFileSync(file, 'utf8')), defs, loadPipeline(dir), { dry, nodes, chain });
 }
 
-export function validateRack(rack, defs, schema, dry, nodes) {
+export function validateRack(rack, defs, schema, { dry, nodes, chain }) {
   const fail = (msg) => { throw new Error(`invalid rack: ${msg}`); };
   if (typeof rack?.group !== 'string' || rack.group.trim() === '') fail('group must be a non-empty string');
   if (!Array.isArray(rack.devices) || rack.devices.length === 0) fail('devices must be a non-empty list');
@@ -103,12 +106,14 @@ export function validateRack(rack, defs, schema, dry, nodes) {
     if (shared.has(stage.id)) fail(`${where}: stage ${stage.id} is in shared; a stage is a device or a shared stage, not both`);
     // One optic may have several slots, each its own device.
     if (!movable && stageOwner.has(stage.id)) fail(`${where}: stage ${stage.id} already belongs to ${stageOwner.get(stage.id)}`);
-    const index = schema.stageIndex.get(stage.id);
-    if (index < lastStage) {
-      const previous = schema.stages[lastStage].id;
-      fail(`${where}: out of stage order; stage ${stage.id} precedes stage ${previous} in the schema`);
+    if (!movable) {
+      const index = schema.stageIndex.get(stage.id);
+      if (index < lastStage) {
+        const previous = schema.stages[lastStage].id;
+        fail(`${where}: out of stage order; stage ${stage.id} precedes stage ${previous} in the schema`);
+      }
+      lastStage = index;
     }
-    lastStage = index;
     stageOwner.set(stage.id, id);
     if (!Array.isArray(device.rows) || !Array.isArray(device.shared)) fail(`${where}: rows and shared must be lists`);
     const keys = [];
@@ -137,7 +142,8 @@ export function validateRack(rack, defs, schema, dry, nodes) {
       if (owner !== stage.id) fail(`${where}: ${key} writes ${node}, which stage ${owner} owns, not stage ${stage.id}`);
     }
     ids.add(id);
-    devices.push({ ...device, stage: stage.id, site: stage.site, scope: stage.scope, family: familyOf(stage.site), keys });
+    const at = movable ? { placements: stage.placements } : { site: stage.site };
+    devices.push({ ...device, movable, stage: stage.id, ...at, scope: stage.scope, family: familyOf(stage.site), keys });
   }
   for (const label of rows.keys()) {
     if (!rowOwner.has(label)) fail(`row ${label} in group ${group} belongs to no device`);
@@ -165,6 +171,7 @@ export function validateRack(rack, defs, schema, dry, nodes) {
     if (!deviceOfBypass.has(bypassKey)) fail(`dry entry ${bypassKey} names no device's bypass`);
   }
   const position = new Map(devices.map((d, i) => [d.device, i]));
+  const movable = new Set(devices.filter((d) => d.movable).map((d) => d.device));
   const nodesOfDevice = new Map(devices.map((d) => [d.device, new Set(d.keys.map((k) => nodes.get(k)).filter((n) => n !== undefined))]));
   for (const device of devices) {
     const interactions = [];
@@ -199,6 +206,10 @@ export function validateRack(rack, defs, schema, dry, nodes) {
     delete device.keys;
     device.interactions = interactions;
     if (distinct.length === 1) {
+      const mover = [device.device, distinct[0]].find((id) => movable.has(id));
+      if (mover !== undefined) {
+        fail(`device ${device.device}: requires ${distinct[0]}, but ${mover} moves with the chain; only fixed devices may require or be required`);
+      }
       // The panel resolves requires against the cards before this one, which
       // also rules out cycles.
       if (position.get(distinct[0]) > position.get(device.device)) {
@@ -207,7 +218,35 @@ export function validateRack(rack, defs, schema, dry, nodes) {
       device.requires = distinct[0];
     }
   }
-  return { group, shared: rack.shared, devices };
+  return { group, shared: rack.shared, chain, ...placeDevices(devices, schema, chain) };
+}
+
+// Cards in light order: the fixed devices in schema order, and each chain's
+// devices after the fixed ones whose sites precede its own. A movable device
+// takes its family and scope from the chain it sits in; one in no chain is
+// unplaced, and keeps those of its home site.
+function placeDevices(devices, schema, chain) {
+  const fixed = devices.filter((d) => !d.movable);
+  const byId = new Map(devices.map((d) => [d.device, d]));
+  const siteIndex = new Map(schema.sites.map((site, i) => [site.id, i]));
+  const chains = schema.sites.filter((site) => site.orderable).map(({ id }) => ({
+    site: id,
+    before: fixed.filter((d) => siteIndex.get(d.site) < siteIndex.get(id)).length,
+    accepts: schema.stages.filter((stage) => stage.placements?.includes(id)).map((stage) => stage.id),
+    family: familyOf(id),
+    // The source pass runs once per output, before any material is drawn.
+    scope: id === 'source' ? 'output' : 'material',
+  }));
+  const placed = [];
+  let from = 0;
+  for (const { site, before, family, scope } of chains) {
+    placed.push(...fixed.slice(from, before));
+    placed.push(...chain[site].map((id, index) => ({ ...byId.get(id), site, index, family, scope })));
+    from = before;
+  }
+  placed.push(...fixed.slice(from));
+  const inChain = new Set(placed.map((d) => d.device));
+  return { devices: placed, unplaced: devices.filter((d) => !inChain.has(d.device)), chains };
 }
 
 // A dry field is the last segment of a parameter in the bypass key's namespace
