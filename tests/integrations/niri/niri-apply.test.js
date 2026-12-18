@@ -5,6 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { loadDefs } from '../../../src/defs.js';
+import { defsDir } from '../../../src/paths.js';
+import { resolveParams } from '../../../src/resolve.js';
 
 const prismBin = fileURLToPath(new URL('../../../bin/prism', import.meta.url));
 const integrations = fileURLToPath(new URL('../../../integrations/', import.meta.url));
@@ -17,66 +20,21 @@ const applyBin = fileURLToPath(new URL('../../../integrations/niri/apply', impor
 const OFFENDING = 'attenuation-distance';
 const DIAGNOSTIC = `error: material "terminal-glass": ${OFFENDING}: value must be greater than 0 and at most 65535`;
 
-const PARAMS = {
+// The shipped values, with manual colors so no palette is read, and one material.
+const PARAMS = resolveParams(loadDefs(defsDir()), {
   'compositor.gaps': 54,
   'terminal.apps': ['kitty'],
-  'glass.enabled': true,
-  'glass.paneLip': 5,
-  'glass.paneShiftX': 4,
-  'glass.paneShiftY': 4,
-  'glass.ior': 1.38,
-  'glass.lightIor': 6,
-  'glass.thickness': 32,
+  'glass.focusSplit': false,
+  'shell.remap': false,
   'glass.tintSource': 'manual',
-  'glass.tintAccentMix': 0.1,
+  'glass.attenuationColor': '#bbc7db',
+  'glass.inactive.attenuationColor': '#2a2f3a',
   'glass.accentTint': 0.8,
   'glass.inactive.accentTint': 0.4,
-  'glass.inactive.attenuationColor': '#2a2f3a',
-  'glass.attenuationColor': '#bbc7db',
-  'glass.attenuationDistance': 178,
-  'glass.chromaticAberration': 0.68,
-  'glass.distortion': 0.32,
-  'glass.distortionScale': 0.05,
-  'glass.anisotropicBlur': 0,
   'glass.roughness': 0.08,
-  'glass.backdropBlur': true,
-  'glass.jellyFlex': 0.0038,
-  'glass.jellyRipple': 0.15,
-  'glass.keyLight.enabled': true,
-  'glass.keyLight.color': 'warm-sun',
-  'glass.keyLight.intensity': 1,
-  'glass.keyLight.azimuth': 135,
-  'glass.noise': 0,
-  'glass.noiseType': 'fine',
-  'glass.saturation': 1,
-  'glass.iridescence': 0,
-  'glass.aurora': 0,
-  'glass.auroraDriftHz': 4,
-  'glass.auroraColorA': "#3dffb0",
-  'glass.auroraColorB': "#7a5cff",
-  'glass.bevelProfile': 2,
-  'glass.reflection': 0.6,
-  'glass.edgeHighlight': 0,
-  'glass.ring.focus': true,
   'glass.ring.colorSource': 'manual',
   'glass.ring.color': '#f2c14e',
-  'glass.ring.beamSpeed': 450,
-  'glass.ring.beamNoise': 0.4,
-  'glass.ring.beamNoiseHz': 2.5,
-  'glass.ring.decay': 1800,
-  'glass.ring.gap': 10,
-  'glass.ring.width': 2.6,
-  'glass.ring.glow': 1.2,
-  'glass.ring.rest': 0.5,
-  'glass.ring.accent': 0.25,
-  'glass.ring.edgeTint': false,
-  'glass.attention.intensity': 1,
-  'glass.attention.softness': 24,
-  'glass.attention.width': 3,
-  'glass.attention.travel': 0.25,
-  'glass.attention.rate': 1,
-
-};
+});
 
 // A fake niri whose two subcommands fail independently, and which records the
 // order it was called in so a test can prove the reload was never requested.
