@@ -1,0 +1,23 @@
+#!/usr/bin/env node
+// Makes the store readable to a previous revision of prism, given that revision's
+// defs directory. Run it from the newer checkout, before reverting to the older.
+import path from 'node:path';
+import { loadDefs } from '../src/defs.js';
+import { runDowngrade } from '../src/downgrade.js';
+import { withLock } from '../src/lock.js';
+import { lockPath } from '../src/paths.js';
+import { diagnose } from '../src/sink.js';
+
+try {
+  const args = process.argv.slice(2);
+  if (args.length !== 1) throw new Error('usage: downgrade <previous-defs-dir>');
+  const previous = loadDefs(args[0]);
+  const { backup, removed } = await withLock(lockPath(), async () => runDowngrade(previous, { now: new Date() }));
+  for (const { where, key } of removed) process.stdout.write(`downgrade: ${where}: ${key} removed\n`);
+  process.stdout.write(backup === null
+    ? 'downgrade: nothing to remove\n'
+    : `downgrade: the originals are in ${backup}, the removed entries in ${path.join(backup, 'removed.json')}\n`);
+} catch (error) {
+  process.stderr.write(`${diagnose(error)}\n`);
+  process.exitCode = 1;
+}

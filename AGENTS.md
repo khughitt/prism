@@ -74,6 +74,8 @@ bash and zsh on PATH.
   Departure: the plugin is Luau with no language root, because Noctalia loads it from
   this directory, linked into its plugins directory.
 - `resources/profiles/` — the starter profiles.
+- `scripts/` — maintenance steps run by hand from a checkout, outside the command
+  surface: `downgrade` makes the store readable to an earlier revision.
 - `tests/` — the node suite mirroring `src/` and `integrations/` (the plugin's Lua
   checks in `tests/integrations/noctalia-plugin/`), with its workers and reporter in
   `tests/support/`.

@@ -150,3 +150,27 @@ replacement. Equivalent old values carry over; other retired values take the new
 default; an existing replacement key wins. Run `prism apply` afterwards. Restore
 originals to their respective config/state locations to undo it. Doctor/discovery
 remain read-only diagnostics when old sources block ordinary commands.
+
+### Going back to an earlier revision
+
+An earlier Prism fails on any stored key or value its definitions do not accept,
+and Save As writes every parameter, so one new profile is enough to stop it. Before
+checking out the earlier revision, run the newer checkout's script with the
+earlier revision's definitions:
+
+```sh
+mkdir -p ../prism-before
+git archive <earlier-revision> defs | tar -x -C ../prism-before
+scripts/downgrade ../prism-before/defs
+```
+
+It removes the refused entries from Default, every look and pair, and the pending
+edits, and leaves every accepted entry alone. Before the first write it copies the
+originals to a new directory under `migrations/` in the state directory and lists
+each removed entry there in `removed.json` with its layer and value. A second run
+finds nothing to remove. Adjustments return by restoring the originals, as above,
+once the newer revision is back.
+
+`integrations/niri/stage <out.kdl>` writes the fragment a checkout would apply for
+the current look to a file, without validating it, touching the live include or
+asking niri to reload.
