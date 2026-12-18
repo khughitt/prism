@@ -456,6 +456,13 @@ io.write("[" .. table.concat(parts, ",") .. "]")
 const rowKey = (row) =>
   `${row.scope}\t${row.seq}\t${row.action}\t${row.arg ?? ''}\t${row.alias ? 'alias' : ''}`;
 
+test('the manifest declares native material control, with prism its only dependency', () => {
+  const manifest = tomlToJson(fileURLToPath(new URL('plugin.toml', pluginDir)));
+  assert.match(manifest.description, /native niri material/);
+  assert.doesNotMatch(manifest.description, /preview/i);
+  assert.deepEqual(manifest.dependencies, ['prism']);
+});
+
 test('the panel captures exactly the prism rows of tools/keys.toml', () => {
   const keys = tomlToJson(fileURLToPath(new URL('../../tools/keys.toml', pluginDir)));
   const rows = keys.project.prism.binding;
