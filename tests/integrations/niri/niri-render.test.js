@@ -6,6 +6,7 @@ import path from 'node:path';
 import { parse } from 'yaml';
 import { renderNiriFragment, DRY, loadDry, sourceColors, shellRemap, LIGHT_MODE, oklabL }
   from '../../../integrations/niri/render.js';
+import { remapRemedy } from '../../../integrations/niri/remedies.js';
 import { execFileSync } from 'node:child_process';
 import { loadDefs } from '../../../src/defs.js';
 import { defsDir, integrationsDir } from '../../../src/paths.js';
@@ -58,6 +59,8 @@ const resolved = { params: {
   'glass.inactive.anisotropicBlur': 0.02,
   'glass.noise': 0,
   'glass.noiseType': 'fine',
+  'glass.noiseScale': 1,
+  'glass.chain': { source: [], transmit: ['saturation', 'noise', 'tint'], film: [] },
   'glass.saturation': 1,
   'glass.inactive.noise': 0.02,
   'glass.inactive.saturation': 0.85,
@@ -151,8 +154,13 @@ const ACTIVE_MATERIAL = `material "terminal-glass" {
             color "#3dffb0"
             color "#7a5cff"
         }
-        noise 0 type="fine"
-        saturation 1
+        source {}
+        transmit {
+            saturation 1
+            noise 0 type="fine" scale=1 slot=0
+            tint
+        }
+        film {}
         backdrop-blur true
         jelly-flex 0.0038
         jelly-ripple 0.15
@@ -192,8 +200,13 @@ material "terminal-glass-inactive" {
             color "#3dffb0"
             color "#7a5cff"
         }
-        noise 0.02 type="fine"
-        saturation 0.85
+        source {}
+        transmit {
+            saturation 0.85
+            noise 0.02 type="fine" scale=1 slot=0
+            tint
+        }
+        film {}
         backdrop-blur false
         jelly-flex 0.0038
         jelly-ripple 0.15
@@ -271,7 +284,7 @@ test('the focus split inherits only the slab geometry, the pane motion, and the 
   ]) assert.ok(inactive.includes(`        ${line}\n`), `inherited line missing: ${line}`);
   for (const line of [
     'attenuation-distance 70', 'chromatic-aberration 0.08', 'distortion 0.1 scale=0.4',
-    'anisotropic-blur 0.02', 'roughness 0.5', 'noise 0.02 type="fine"', 'saturation 0.85',
+    'anisotropic-blur 0.02', 'roughness 0.5', '    noise 0.02 type="fine" scale=1 slot=0', '    saturation 0.85',
     'ior 1.52', 'thickness 44', 'attenuation-color "#2a2f3a"', 'backdrop-blur false',
   ]) assert.ok(inactive.includes(`        ${line}\n`), `override missing: ${line}`);
 });
@@ -317,7 +330,7 @@ test('the material definition carries every supported native parameter', () => {
   for (const line of [
     'ior 1.38', 'light-ior 9', 'thickness 32', 'attenuation-color "#bbc7db"',
     'attenuation-distance 178', 'chromatic-aberration 0.68',
-    'distortion 0.32 scale=0.05', 'anisotropic-blur 0', 'roughness 0.08', 'noise 0 type="fine"', 'saturation 1',
+    'distortion 0.32 scale=0.05', 'anisotropic-blur 0', 'roughness 0.08', '    noise 0 type="fine" scale=1 slot=0', '    saturation 1', '    tint',
     'backdrop-blur true',
     'jelly-flex 0.0038',
     'jelly-ripple 0.15', 'bevel 9', 'bevel-profile 2.5', 'offset-x 4', 'offset-y 4',
@@ -581,7 +594,60 @@ test('noise and saturation are written even when they are neutral', () => {
 
   // Prism owns both values; it never relies on niri's inheritance from the
   // global blur block, so the neutral pair is written, not omitted.
-  assert.match(kdl, /        roughness 0.08\n[^]*        noise 0 type="fine"\n        saturation 1\n        backdrop-blur true\n/);
+  assert.match(kdl, /        roughness 0.08\n[^]*        source \{\}\n        transmit \{\n            saturation 1\n            noise 0 type="fine" scale=1 slot=0\n            tint\n        \}\n        film \{\}\n        backdrop-blur true\n/);
+});
+
+// The lines inside each `glass` block, and the chain blocks among them.
+const glassBlocks = (kdl) => [...kdl.matchAll(/^    glass \{\n([^]*?)^    \}/gm)].map((match) => match[1]);
+const chainsOf = (glass) => Object.fromEntries(['source', 'transmit', 'film'].map((site) => {
+  const block = new RegExp(`^        ${site} \\{(?:\\}|\\n([^]*?)^        \\})$`, 'm').exec(glass);
+  assert.ok(block, `no ${site} block`);
+  return [site, (block[1] ?? '').split('\n').map((line) => line.trim()).filter(Boolean)];
+}));
+const chained = (chain, overrides = {}) => renderNiriFragment(with_({ 'glass.chain': chain, ...overrides }));
+
+test('each chain is written in its own block, in the chain\'s order, in both materials', () => {
+  const [active, inactive] = glassBlocks(chained({ source: [], transmit: ['tint', 'saturation'], film: ['noise'] },
+    { 'glass.noiseScale': 2.5 })).map(chainsOf);
+  assert.deepEqual(active, { source: [], transmit: ['tint', 'saturation 1'], film: ['noise 0 type="fine" scale=2.5 slot=0'] });
+  assert.deepEqual(inactive, { source: [], transmit: ['tint', 'saturation 0.85'],
+    film: ['noise 0.02 type="fine" scale=2.5 slot=0'] });
+});
+
+test('a bypassed device keeps its place in the chain with its dry value', () => {
+  const kdl = chained({ source: [], transmit: ['tint', 'saturation', 'noise'], film: [] },
+    { 'glass.saturation': 2, 'glass.noise': 0.3, 'glass.bypass.saturation': true, 'glass.bypass.noise': true });
+  for (const glass of glassBlocks(kdl)) {
+    assert.deepEqual(chainsOf(glass).transmit, ['tint', 'saturation 1', 'noise 0 type="fine" scale=1 slot=0']);
+  }
+});
+
+test('tint in no chain leaves the transmitted colour alone and keeps the colour the light uses', () => {
+  for (const glass of glassBlocks(chained({ source: [], transmit: ['saturation'], film: [] }))) {
+    assert.deepEqual(chainsOf(glass).transmit.filter((line) => line === 'tint'), []);
+    assert.match(glass, /^        attenuation-color "#/m);
+    assert.match(glass, /^        attenuation-distance \d/m);
+  }
+  assert.deepEqual(glassBlocks(chained({ source: [], transmit: [], film: [] })).map(chainsOf),
+    [0, 1].map(() => ({ source: [], transmit: [], film: [] })));
+});
+
+test('grain in the source is the focused amount in both materials: one pass per output', () => {
+  const source = { source: ['noise'], transmit: ['tint'], film: [] };
+  const amounts = { 'glass.noise': 0.2, 'glass.inactive.noise': 0.4 };
+  for (const [overrides, amount] of [[amounts, 0.2], [{ ...amounts, 'glass.bypass.noise': true }, 0]]) {
+    const blocks = glassBlocks(chained(source, overrides));
+    assert.equal(blocks.length, 2);
+    for (const glass of blocks) assert.deepEqual(chainsOf(glass).source, [`noise ${amount} type="fine" scale=1 slot=0`]);
+  }
+});
+
+test('no glass block carries a flat noise or saturation, and the window rules keep their inert ones', () => {
+  for (const [overrides, rules] of [[{}, 2], [{ 'glass.focusSplit': false }, 1], [{ 'glass.enabled': false }, 1]]) {
+    const kdl = renderNiriFragment(with_(overrides));
+    for (const glass of glassBlocks(kdl)) assert.doesNotMatch(glass, /^        (noise|saturation)\b/m);
+    assert.equal(count(kdl, '        noise 0\n        saturation 1\n'), rules, JSON.stringify(overrides));
+  }
 });
 
 test('every noise type is quoted and shared across glass materials', () => {
@@ -593,8 +659,8 @@ test('every noise type is quoted and shared across glass materials', () => {
       }));
       const materials = kdl.match(/^material [^]*?^\}/gm);
       assert.equal(materials.length, split ? 2 : 1);
-      assert.ok(materials[0].includes(`        noise 0.1 type="${type}"\n`));
-      if (split) assert.ok(materials[1].includes(`        noise 0.02 type="${type}"\n`));
+      assert.ok(materials[0].includes(`            noise 0.1 type="${type}" scale=1 slot=0\n`));
+      if (split) assert.ok(materials[1].includes(`            noise 0.02 type="${type}" scale=1 slot=0\n`));
     }
   }
 });
@@ -1081,4 +1147,44 @@ test('every shell remap case is a fragment niri-material accepts', {
   fs.writeFileSync(file, shipped);
   assert.throws(() => execFileSync(realNiri, ['validate', '-c', file], { stdio: 'pipe' }),
     (error) => /surface-remap: material "terminal-glass" transmits/.test(String(error.stderr)));
+});
+
+test('every chain is a fragment niri-material accepts, and each remap refusal names its remedy', {
+  skip: realNiri ? false : 'NIRI_MATERIAL_NIRI does not name a niri-material build',
+}, (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-chain-validate-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'prism.kdl');
+  const validate = (kdl) => {
+    fs.writeFileSync(file, kdl);
+    execFileSync(realNiri, ['validate', '-c', file], { stdio: 'pipe' });
+  };
+  const loud = { 'glass.noise': 0.3, 'glass.inactive.noise': 0.1, 'glass.saturation': 1.5 };
+  for (const chain of [
+    { source: [], transmit: ['saturation', 'noise', 'tint'], film: [] },
+    { source: [], transmit: ['tint', 'noise', 'saturation'], film: [] },
+    { source: [], transmit: ['saturation'], film: [] },
+    { source: ['noise'], transmit: ['saturation', 'tint'], film: [] },
+    { source: [], transmit: ['saturation', 'tint'], film: ['noise'] },
+  ]) validate(chained(chain, loud));
+
+  const dark = { 'glass.attenuationColor': '#0d1d1e', 'glass.thickness': 31.2,
+    'glass.attenuationDistance': 12, 'glass.ior': 1.28 };
+  const transmit = (...ids) => ({ 'glass.chain': { source: [], transmit: ids, film: [] } });
+  for (const [label, overrides, remedy] of [
+    ['light glass', { 'glass.attenuationColor': '#dfe8ff', 'glass.thickness': 1 }, /darken the glass/],
+    ['aurora', { 'glass.aurora': 0.5 }, /darken the glass/],
+    ['iridescence', { 'glass.iridescence': 0.5 }, /darken the glass/],
+    ['no tint', transmit('saturation', 'noise'), /put tint back in the transmit chain/],
+    ['late saturation', { ...transmit('tint', 'saturation'), 'glass.saturation': 1.5 }, /move saturation ahead of tint/],
+    ['late noise', { ...transmit('tint', 'noise'), 'glass.noise': 0.3 }, /move the noise layer ahead of tint/],
+    ['film noise', { 'glass.chain': { source: [], transmit: ['tint'], film: ['noise'] }, 'glass.noise': 0.3 },
+      /move the noise layer ahead of tint/],
+  ]) {
+    assert.throws(() => validate(renderNiriFragment(remapOn({ ...dark, ...overrides }), { noctaliaFamily: FAMILY })),
+      (error) => {
+        assert.match(remapRemedy(String(error.stderr)) ?? '', remedy, `${label}: ${error.stderr}`);
+        return true;
+      });
+  }
 });
