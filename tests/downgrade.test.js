@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { writePreviousDefs } from './support/previous-defs.js';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-downgrade-'));
 test.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -12,22 +13,14 @@ process.env.PRISM_CONFIG_DIR = path.join(root, 'config');
 process.env.PRISM_STATE_DIR = path.join(root, 'state');
 
 const { loadDefs } = await import('../src/defs.js');
-const { activePath, configDir, defsDir, stateDir, valuesPath } = await import('../src/paths.js');
+const { activePath, configDir, stateDir, valuesPath } = await import('../src/paths.js');
 const { lookPath, readLook, readRuntime, writeLook, writeRuntime } = await import('../src/contexts.js');
 const { planDowngrade, runDowngrade } = await import('../src/downgrade.js');
 const { loadStore } = await import('../src/layers.js');
 
 const script = fileURLToPath(new URL('../scripts/downgrade', import.meta.url));
 
-// The revision before the chains: two keys fewer and a narrower noise range.
-const previousDir = path.join(root, 'previous-defs');
-fs.cpSync(defsDir(), previousDir, { recursive: true });
-const glass = path.join(previousDir, 'glass.yaml');
-const entries = fs.readFileSync(glass, 'utf8').split(/^(?=- key: )/m);
-fs.writeFileSync(glass, entries
-  .filter((entry) => !/^- key: glass\.(chain|noiseScale)$/m.test(entry))
-  .map((entry) => (/^- key: glass\.noise$/m.test(entry) ? entry.replace('range: [0, 1]', 'range: [0, 0.5]') : entry))
-  .join(''));
+const previousDir = writePreviousDefs(path.join(root, 'previous-defs'));
 const previous = loadDefs(previousDir);
 
 const CHAIN = { source: [], transmit: ['tint', 'saturation', 'noise'], film: [] };

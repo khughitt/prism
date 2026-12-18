@@ -75,7 +75,9 @@ bash and zsh on PATH.
   this directory, linked into its plugins directory.
 - `resources/profiles/` — the starter profiles.
 - `scripts/` — maintenance steps run by hand from a checkout, outside the command
-  surface: `downgrade` makes the store readable to an earlier revision.
+  surface: `downgrade` makes the store readable to an earlier revision,
+  `switch-renderer` moves a host to a prism and niri-material pair that only work
+  together, or back.
 - `tests/` — the node suite mirroring `src/` and `integrations/` (the plugin's Lua
   checks in `tests/integrations/noctalia-plugin/`), with its workers and reporter in
   `tests/support/`.
