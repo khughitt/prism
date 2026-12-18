@@ -41,6 +41,8 @@ test('starter profiles load as complete snapshots and render both native preset 
     assert.equal(params['glass.accentTint'], 1);
     assert.equal(params['glass.inactive.accentTint'], 1);
     assert.equal(params['glass.focusSplit'], true);
+    assert.deepEqual(params['glass.chain'], { source: [], transmit: ['saturation', 'noise', 'tint'], film: [] });
+    assert.equal(params['glass.noiseScale'], 1);
     assert.equal(params['shell.remap'], false, 'niri rejects the remap over aurora or iridescence');
     for (const prefix of ['glass.', 'glass.inactive.']) {
       assert.equal(params[`${prefix}ior`], name === 'Rainbow' ? 1.7 : 1.5);

@@ -89,6 +89,7 @@ const NATIVE = {
   'glass.inactive.distortion': { range: [0, 1], default: 0.1 },
   'glass.inactive.anisotropicBlur': { range: [0, 1], default: 0 },
   'glass.noise': { range: [0, 1], default: 0 },
+  'glass.noiseScale': { range: [1, 16], default: 1 },
   'glass.inactive.noise': { range: [0, 1], default: 0.02 },
   'glass.saturation': { range: [0, 3], default: 1 },
   'glass.inactive.saturation': { range: [0, 3], default: 0.85 },
@@ -119,7 +120,7 @@ test('the glass surface is exactly the parameters native niri consumes', () => {
   const glass = [...defs.keys()].filter((key) => key.startsWith('glass.'));
 
   assert.deepEqual(glass.slice().sort(),
-    [...Object.keys(NATIVE), 'glass.noiseType', 'glass.ring.colorSource', 'glass.tintSource', 'glass.tintAccentMix',
+    [...Object.keys(NATIVE), 'glass.noiseType', 'glass.chain', 'glass.ring.colorSource', 'glass.tintSource', 'glass.tintAccentMix',
       'glass.keyLight.color'].sort());
 });
 
@@ -170,6 +171,22 @@ test('noise type is a shared Focus select with an explicit Prism default', () =>
   assert.deepEqual(def.ui, { group: 'Focus', control: 'select', label: 'Noise type', order: 325 });
   assert.ok(defs.get('glass.inactive.noise').ui.order < def.ui.order);
   assert.ok(def.ui.order < defs.get('glass.saturation').ui.order);
+});
+
+test('the device order is one shared Focus value that neutral leaves alone', () => {
+  const defs = loadDefs(defsDir());
+  const def = defs.get('glass.chain');
+  assert.equal(def.type, 'chain');
+  assert.deepEqual(def.default, { source: [], transmit: ['saturation', 'noise', 'tint'], film: [] });
+  assert.equal(def.neutralize, false);
+  assert.deepEqual(def.ui, { group: 'Focus', control: 'chain', label: 'Device order', order: 202 });
+});
+
+test('noise scale is a shared Focus slider in whole pixels', () => {
+  const def = loadDefs(defsDir()).get('glass.noiseScale');
+  assert.equal(def.type, 'float');
+  assert.deepEqual([def.range, def.default, def.neutral], [[1, 16], 1, 1]);
+  assert.deepEqual(def.ui, { group: 'Focus', control: 'slider', step: 1, label: 'Noise scale', order: 326, unit: 'px' });
 });
 
 test('every glass definition matches the native range and default', () => {
@@ -493,7 +510,7 @@ test('geometry and pane motion stay shared across focus states', () => {
 
   for (const key of [
     'glass.paneLip', 'glass.paneShiftX', 'glass.paneShiftY',
-    'glass.jellyFlex', 'glass.jellyRipple', 'glass.noiseType',
+    'glass.jellyFlex', 'glass.jellyRipple', 'glass.noiseType', 'glass.noiseScale', 'glass.chain',
     'glass.keyLight.enabled', 'glass.keyLight.color', 'glass.keyLight.intensity', 'glass.keyLight.azimuth',
   ]) {
     assert.equal(defs.has(key.replace('glass.', 'glass.inactive.')), false,
@@ -589,7 +606,7 @@ const NEUTRAL = {
   'glass.distortion': 0, 'glass.inactive.distortion': 0,
   'glass.distortionScale': 0.5, 'glass.inactive.distortionScale': 0.5,
   'glass.anisotropicBlur': 0, 'glass.inactive.anisotropicBlur': 0,
-  'glass.noise': 0, 'glass.inactive.noise': 0, 'glass.noiseType': 'fine',
+  'glass.noise': 0, 'glass.inactive.noise': 0, 'glass.noiseType': 'fine', 'glass.noiseScale': 1,
   'glass.saturation': 1, 'glass.inactive.saturation': 1,
   'glass.bypass.backdrop': false, 'glass.bypass.distortion': false,
   'glass.bypass.refraction': false, 'glass.bypass.fringing': false,
@@ -607,7 +624,7 @@ const NEUTRAL = {
 test('every visible parameter neutralizes to its curated value', () => {
   const defs = loadDefs(defsDir());
   for (const [key, neutral] of Object.entries(NEUTRAL)) assert.deepEqual(defs.get(key).neutral, neutral, key);
-  assert.deepEqual([...defs.values()].filter((d) => d.neutralize === false).map((d) => d.key), ['glass.focusSplit']);
+  assert.deepEqual([...defs.values()].filter((d) => d.neutralize === false).map((d) => d.key), ['glass.focusSplit', 'glass.chain']);
   const visible = [...defs.values()].filter((d) => d.ui.control !== 'none' && d.neutralize !== false);
   assert.deepEqual(visible.map((d) => d.key).sort(), Object.keys(NEUTRAL).sort());
 });

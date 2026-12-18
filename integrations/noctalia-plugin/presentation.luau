@@ -351,7 +351,8 @@ end
 
 -- The rack: the group describe names, as an ordered list of device cards. Each
 -- card owns one mix row (always shown), detail rows and shared keys (shown
--- when expanded), and its bypass key. The panel resolves row labels and keys
+-- when expanded), and its bypass key. The order the devices sit in is the one
+-- chain parameter, which belongs to the rack rather than a card. The panel resolves row labels and keys
 -- against params itself and refuses a rack that does not cover the group, so
 -- a definition added without a device fails loudly instead of vanishing.
 function M.rack(model)
@@ -359,7 +360,7 @@ function M.rack(model)
   if type(rack) ~= "table" or type(rack.group) ~= "string" or type(rack.devices) ~= "table" then
     error("prism describe returned no rack", 0)
   end
-  local rows, singles, header = {}, {}, nil
+  local rows, singles, header, chain = {}, {}, nil, nil
   for _, param in ipairs(model.params) do
     if param.ui.control ~= "none" and param.ui.group == rack.group then
       if param.ui.state ~= nil then
@@ -372,6 +373,9 @@ function M.rack(model)
       elseif param.ui.header == true then
         if header ~= nil then error("section " .. rack.group .. " has two header toggles") end
         header = param
+      elseif param.ui.control == "chain" then
+        if chain ~= nil then error("section " .. rack.group .. " has two chains", 0) end
+        chain = param
       else
         singles[param.key] = param
       end
@@ -428,7 +432,7 @@ function M.rack(model)
       end
     end
   end
-  local result = { group = rack.group, header = header, cards = cards, byId = byId }
+  local result = { group = rack.group, header = header, chain = chain, cards = cards, byId = byId }
   M.rackState(result)
   return result
 end
@@ -469,6 +473,7 @@ function M.rackParams(rack)
   for _, card in ipairs(rack.cards) do
     for _, param in ipairs(M.cardParams(card)) do list[#list + 1] = param end
   end
+  if rack.chain then list[#list + 1] = rack.chain end
   return list
 end
 

@@ -40,6 +40,7 @@ binds:
   - {param: glass.keyLight.intensity, node: key-light-intensity, liveness: reload}
   - {param: glass.keyLight.azimuth, node: key-light-azimuth, liveness: reload}
   - {param: glass.focusSplit, liveness: reload}
+  - {param: glass.chain, liveness: reload}
   - {param: glass.inactive.roughness, node: roughness, liveness: reload}
   - {param: glass.inactive.attenuationDistance, node: attenuation-distance, liveness: reload}
   - {param: glass.inactive.chromaticAberration, node: chromatic-aberration, liveness: reload}
@@ -47,6 +48,7 @@ binds:
   - {param: glass.inactive.anisotropicBlur, node: anisotropic-blur, liveness: reload}
   - {param: glass.noise, node: noise, liveness: reload}
   - {param: glass.noiseType, node: "noise type=", liveness: reload}
+  - {param: glass.noiseScale, node: "noise scale=", liveness: reload}
   - {param: glass.saturation, node: saturation, liveness: reload}
   - {param: glass.inactive.noise, node: noise, liveness: reload}
   - {param: glass.inactive.saturation, node: saturation, liveness: reload}

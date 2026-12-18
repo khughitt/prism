@@ -194,6 +194,24 @@ test('stage must exist, be unique, and keep schema order', () => {
   assert.throws(() => check(rackWith((r) => { r.devices.reverse(); })), /device two: out of stage order; stage two precedes stage three in the schema/);
 });
 
+test('a movable device names its optic, a fixed one its stage', () => {
+  const schema = loadPipeline(defsDir());
+  const shipped = loadDefs(defsDir());
+  const load = (edit) => {
+    const rack = parse(fs.readFileSync(path.join(defsDir(), 'rack', 'devices.yaml'), 'utf8'));
+    edit(new Map(rack.devices.map((d) => [d.device, d])));
+    return validateRack(rack, shipped, schema, loadDry(integrationsDir()), nodeMap(loadManifests(integrationsDir(), shipped)));
+  };
+  const noise = load(() => {}).devices.find((d) => d.device === 'noise');
+  assert.deepEqual([noise.optic, noise.stage], ['noise', 'noise']);
+  assert.deepEqual(noise.shared, ['glass.noiseType', 'glass.noiseScale']);
+  assert.throws(() => load((d) => { d.get('noise').optic = 'grain'; }), /device noise: unknown optic grain/);
+  assert.throws(() => load((d) => { d.get('noise').optic = 'refraction'; }), /device noise: unknown optic refraction/);
+  assert.throws(() => load((d) => { d.get('noise').stage = 'noise'; }), /device noise: name one of stage and optic/);
+  assert.throws(() => load((d) => { const n = d.get('noise'); delete n.optic; n.stage = 'noise'; }),
+    /device noise: stage noise is movable; name it with optic/);
+});
+
 test('a device key owned by another stage', () => {
   // Depth's node is owned by stage two; swapping the mixes puts r.depth on
   // device one, and ownership fires while device one is still being read.

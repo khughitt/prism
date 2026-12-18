@@ -6,6 +6,8 @@ import path from 'node:path';
 
 process.env.PRISM_STATE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-state-'));
 const { resolveParams, resolveLayered, writeResolved } = await import('../src/resolve.js');
+const { loadDefs } = await import('../src/defs.js');
+const { defsDir } = await import('../src/paths.js');
 
 const defs = new Map([
   ['a.x', { key: 'a.x', type: 'float', range: [0, 1], default: 0.5,
@@ -67,4 +69,21 @@ test('resolveLayered names the offending layer in a range error, for both base a
     () => resolveLayered(defs, {}, [{ kind: 'profile', name: 'bad', values: { 'a.x': 7 } }]),
     /profile bad: a\.x: 7 outside range/,
   );
+});
+
+test('a chain is one value: a layer replaces it whole, and a bad one fails by layer, site and slot', () => {
+  const shipped = loadDefs(defsDir());
+  const grainFirst = { source: ['noise'], transmit: ['saturation', 'tint'], film: [] };
+  const grainLast = { source: [], transmit: ['tint'], film: ['noise'] };
+  const look = { kind: 'profile', name: 'Dusk', values: { 'glass.chain': grainFirst } };
+  const replaced = resolveLayered(shipped, {}, [look, { kind: 'wallpaper', name: 'w', values: { 'glass.chain': grainLast } }]);
+  assert.deepEqual(replaced.params['glass.chain'], grainLast, 'no site is merged from the layer beneath');
+  assert.equal(replaced.layerOf['glass.chain'], 'wallpaper');
+
+  const tuned = resolveLayered(shipped, {}, [look, { kind: 'wallpaper', name: 'w', values: { 'glass.noise': 0.3 } }]);
+  assert.deepEqual(tuned.params['glass.chain'], grainFirst, 'a pair that only tunes grain keeps the order');
+
+  const bad = { kind: 'profile', name: 'Dusk', values: { 'glass.chain': { source: [], transmit: [], film: ['saturation'] } } };
+  assert.throws(() => resolveLayered(shipped, {}, [bad, { kind: 'wallpaper', name: 'w', values: { 'glass.chain': grainLast } }]),
+    /profile Dusk: glass\.chain: film: saturation/, 'a shadowed chain is still checked');
 });

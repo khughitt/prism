@@ -3,12 +3,12 @@ import path from 'node:path';
 import { parse } from 'yaml';
 import { loadPipeline } from './pipeline.js';
 
-// The rack names which pipeline stage each device controls and how it is
-// presented; the schema (defs/rack/pipeline.json) decides order, site, scope,
+// The rack names which pipeline stage each device controls (`stage` for a fixed
+// one, `optic` for a movable colour device) and how it is presented; the schema (defs/rack/pipeline.json) decides order, site, scope,
 // and family, and the sink's dry file decides which device requires which.
 // It lives one directory below the defs so loadDefs, which reads every .yaml
 // directly inside defs/ as a list of params, never sees it.
-const FIELDS = ['device', 'label', 'stage', 'mix', 'rows', 'shared', 'bypass'];
+const FIELDS = ['device', 'label', 'stage', 'optic', 'mix', 'rows', 'shared', 'bypass'];
 const DERIVED = {
   category: "category is derived from the stage's site; remove it",
   requires: 'requires is derived from the schema and the dry file; remove it',
@@ -53,7 +53,8 @@ export function validateRack(rack, defs, schema, dry, nodes) {
   const rows = new Map();
   const singles = new Set();
   for (const def of defs.values()) {
-    if (def.ui.group !== group || def.ui.control === 'none') continue;
+    // The chain orders the devices; no one of them owns it.
+    if (def.ui.group !== group || def.ui.control === 'none' || def.type === 'chain') continue;
     if (def.ui.state !== undefined) {
       const row = rows.get(def.ui.row) ?? {};
       if (row[def.ui.state]) fail(`row ${def.ui.row} in group ${group} has two ${def.ui.state} parameters`);
@@ -92,11 +93,16 @@ export function validateRack(rack, defs, schema, dry, nodes) {
       if (!FIELDS.includes(field)) fail(`${where}: unknown field ${field}`);
     }
     if (typeof device.label !== 'string' || device.label.trim() === '') fail(`${where}: label required`);
-    if (device.stage === undefined) fail(`${where}: stage required`);
-    const stage = schema.stageById.get(device.stage);
+    const movable = device.optic !== undefined;
+    if (movable && device.stage !== undefined) fail(`${where}: name one of stage and optic`);
+    if (!movable && device.stage === undefined) fail(`${where}: stage required`);
+    const stage = schema.stageById.get(movable ? device.optic : device.stage);
+    if (movable && stage?.placements === undefined) fail(`${where}: unknown optic ${device.optic}`);
     if (stage === undefined) fail(`${where}: unknown stage ${device.stage}`);
+    if (!movable && stage.placements !== undefined) fail(`${where}: stage ${stage.id} is movable; name it with optic`);
     if (shared.has(stage.id)) fail(`${where}: stage ${stage.id} is in shared; a stage is a device or a shared stage, not both`);
-    if (stageOwner.has(stage.id)) fail(`${where}: stage ${stage.id} already belongs to ${stageOwner.get(stage.id)}`);
+    // One optic may have several slots, each its own device.
+    if (!movable && stageOwner.has(stage.id)) fail(`${where}: stage ${stage.id} already belongs to ${stageOwner.get(stage.id)}`);
     const index = schema.stageIndex.get(stage.id);
     if (index < lastStage) {
       const previous = schema.stages[lastStage].id;
@@ -131,7 +137,7 @@ export function validateRack(rack, defs, schema, dry, nodes) {
       if (owner !== stage.id) fail(`${where}: ${key} writes ${node}, which stage ${owner} owns, not stage ${stage.id}`);
     }
     ids.add(id);
-    devices.push({ ...device, site: stage.site, scope: stage.scope, family: familyOf(stage.site), keys });
+    devices.push({ ...device, stage: stage.id, site: stage.site, scope: stage.scope, family: familyOf(stage.site), keys });
   }
   for (const label of rows.keys()) {
     if (!rowOwner.has(label)) fail(`row ${label} in group ${group} belongs to no device`);

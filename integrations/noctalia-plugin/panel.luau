@@ -195,6 +195,8 @@ local function visibleParamError(param, index)
     end
   elseif param.ui.control == "select" then
     if type(param.values) ~= "table" then return param.key .. " has no select values" end
+  elseif param.ui.control == "chain" then
+    if type(param.value) ~= "table" then return param.key .. " has a malformed chain" end
   elseif param.ui.control ~= "toggle" and param.ui.control ~= "color" then
     return param.key .. " has unsupported control " .. tostring(param.ui.control)
   end

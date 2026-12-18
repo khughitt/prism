@@ -2614,3 +2614,45 @@ end)()
   onKey("j", true)
   equal(cellFor(rendered, "glass.ior").props.fill, "primary/0.12", "and the next")
 end)()
+
+;(function()
+  -- The device order is one parameter no device owns: the rack holds it, so the
+  -- section's counts and its revert cover it, and no row draws it.
+  local default = { source = {}, transmit = { "backdrop" }, film = {} }
+  function host.chainRack(overrides)
+    local m = layeredModel()
+    local chain = { key = "glass.chain", value = host.copy(default), default = host.copy(default), layer = "default",
+      fallback = host.copy(default), held = {}, neutralize = false, effectiveDrag = "release",
+      ui = { control = "chain", group = "Focus", order = 202, label = "Device order" } }
+    for key, value in pairs(overrides or {}) do chain[key] = value end
+    m.params[#m.params + 1] = chain
+    return m, chain
+  end
+
+  local moved = { source = { "backdrop" }, transmit = {}, film = {} }
+  local edited, chain = host.chainRack({ value = moved, layer = "scratch", held = { "scratch" } })
+  equal(panelError(edited), nil, "the panel reads a chain")
+  equal(Presentation.rack(edited).chain, chain)
+  local covered = Presentation.rackParams(Presentation.rack(edited))
+  equal(covered[#covered], chain, "the rack's params include its order")
+  for _, label in ipairs(collect(rendered, "label")) do
+    assert(label.props.text ~= "Device order", "the order has no row of its own")
+  end
+
+  equal(chain.edited, true)
+  local revert
+  for _, button in ipairs(collect(rendered, "button")) do
+    if button.props.tooltip == "Revert section (1)" then revert = button end
+  end
+  assert(revert, "the edited order counts in the rack's revert")
+  revert.props.onClick()
+  equal(commands[#commands], Shell.command({ "prism", "reset", "revert", "--group", "Focus" }))
+  equal(chain.edited, false)
+  equal(chain.value, default, "and the revert shows the order beneath")
+
+  equal(panelError((host.chainRack({ value = "noise" }))), "glass.chain has a malformed chain")
+  equal(Presentation.rack(layeredModel()).chain, nil, "a rack without a chain still draws")
+  local twice = host.chainRack()
+  twice.params[#twice.params + 1] = host.copy(twice.params[#twice.params])
+  equal(panelError(twice), "section Focus has two chains")
+end)()

@@ -329,3 +329,38 @@ test('both halves of a matrix row share one gate', () => {
   assert.throws(() => loadDefs(dirWith(src + half('a.tint', 'focused', 2, gate) + half('a.inactive.tint', 'unfocused', 3))),
     /a\.tint and a\.inactive\.tint declare different ui\.when; a row's halves share one gate/);
 });
+
+// A chain needs the rack files its grammar comes from.
+function chainDir(yamlText) {
+  const dir = dirWith(yamlText);
+  fs.cpSync(path.join(defsDir(), 'rack'), path.join(dir, 'rack'), { recursive: true });
+  return dir;
+}
+const CHAIN = (fields, ui = '{group: Focus, control: chain, label: Order, order: 1}') =>
+  `- {key: g.chain, type: chain, ${fields}, ui: ${ui}, description: d}\n`;
+const EMPTY = 'default: {source: [], transmit: [], film: []}';
+
+test('a chain def carries the grammar its values are checked against', () => {
+  const def = loadDefs(chainDir(CHAIN(`${EMPTY}, neutralize: false`))).get('g.chain');
+  assert.deepEqual(def.chain.sites, ['source', 'transmit', 'film']);
+  assert.deepEqual([...def.chain.slots.keys()], ['saturation', 'noise', 'tint']);
+  assert.throws(() => loadDefs(chainDir(CHAIN('default: {source: [tint], transmit: [], film: []}, neutralize: false'))),
+    /g\.chain: source: tint may not sit here/, 'the default is checked when the defs load');
+});
+
+test('a chain is drawn as a chain, exempt from neutral, and shared by both focus states', () => {
+  assert.throws(() => loadDefs(chainDir(CHAIN(`${EMPTY}, neutralize: false`, '{group: Focus, control: none}'))),
+    /g\.chain.*chain must declare control: chain/);
+  assert.throws(() => loadDefs(chainDir(CHAIN(`${EMPTY}, neutral: {source: [], transmit: [], film: []}`))),
+    /g\.chain.*chain must declare neutralize: false/);
+  assert.throws(() => loadDefs(chainDir(CHAIN(`${EMPTY}, neutralize: false`,
+    '{group: Focus, control: chain, label: Order, order: 1, state: focused, row: Order}'))), /not supported on control chain/);
+  assert.throws(() => loadDefs(dirWith(
+    '- {key: a.b, type: bool, default: true, neutralize: false, ui: {group: A, control: chain, label: B, order: 1}, description: d}\n')),
+    /a\.b.*control: chain requires type chain/);
+});
+
+test('defs with no chain need no rack beside them', () => {
+  assert.doesNotThrow(() => loadDefs(dirWith(
+    '- {key: a.b, type: bool, default: true, neutral: true, ui: {group: A, control: toggle, label: B, order: 1}, description: d}\n')));
+});

@@ -273,6 +273,11 @@ test('real describe output satisfies the panel model validator', () => {
     const drawn = new Set();
     for (const param of model.params) {
       if (param.ui.control === 'none') continue;
+      // A chain is drawn as the order of the rack's cards, never as a row.
+      if (param.ui.control === 'chain') {
+        assert.equal(report.cells[param.key], undefined, `${param.key} drew a row`);
+        continue;
+      }
       const expected = controlNode[param.ui.control];
       assert.ok(expected, `describe emits control kind ${param.ui.control}, which the panel cannot draw`);
       emitted.add(param.ui.control);

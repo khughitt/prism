@@ -624,6 +624,33 @@ test('orphan keys: unset digs out, every other verb fails loudly', async () => {
   assert.match(absent.stderr, /unknown param never\.existed/);
 });
 
+test('a chain round-trips as JSON, and unset recovers a scratch chain no grammar accepts', async () => {
+  const chain = { source: ['noise'], transmit: ['tint', 'saturation'], film: [] };
+  const read = async () => {
+    let out = '';
+    assert.equal(await cli.run(['get', 'glass.chain'], { print: (text) => { out += text; } }), 0);
+    return JSON.parse(out);
+  };
+  assert.equal(await cli.run(['set', 'glass.chain', JSON.stringify(chain)], { runner: () => {} }), 0);
+  assert.deepEqual(await read(), chain);
+
+  const broken = await runCaptured(['set', 'glass.chain', '{nope'], { runner: () => {} });
+  assert.equal(broken.code, 1);
+  assert.match(broken.stderr, /glass\.chain: cannot parse/);
+  const misplaced = await runCaptured(['set', 'glass.chain', '{"source":[],"transmit":[],"film":["tint"]}'], { runner: () => {} });
+  assert.equal(misplaced.code, 1);
+  assert.match(misplaced.stderr, /glass\.chain: film: tint may not sit here; it may sit in transmit/);
+  assert.deepEqual(readScratch(), { 'glass.chain': chain }, 'a refused chain changes nothing');
+
+  writeScratch({ 'glass.chain': { source: [], transmit: ['noise'] } });
+  const described = await runCaptured(['describe', '--json'], { print: () => {} });
+  assert.equal(described.code, 1);
+  assert.match(described.stderr, /glass\.chain: film: missing/);
+  assert.equal(await cli.run(['unset', 'glass.chain'], { runner: () => {} }), 0);
+  assert.deepEqual(readScratch(), {});
+  assert.deepEqual(await read(), { source: [], transmit: ['saturation', 'noise', 'tint'], film: [] });
+});
+
 test('orphan unset validates the whole next base state before writing', async () => {
   await cli.run(['apply'], { runner: () => {} });
   const resolvedBefore = fs.readFileSync(resolvedPath(), 'utf8');
