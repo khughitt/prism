@@ -17,9 +17,9 @@ const DERIVED = {
 export const FAMILIES = {
   source: 'source',
   normal: 'geometry',
-  taps: 'transmission', behind: 'transmission', attenuation: 'transmission',
+  taps: 'transmission', transmit: 'transmission',
   within: 'light', specular: 'light', emissive: 'light',
-  post: 'post',
+  film: 'post',
 };
 
 export function familyOf(site) {

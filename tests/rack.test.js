@@ -40,24 +40,25 @@ function defsFrom(yamlText) {
 const defs = defsFrom(DEFS);
 
 // A two-site schema on real site ids (familyOf knows only those): `one`,
-// `two`, and `three` are devices at behind, a sequence site; `four` owns gap
+// `two`, and `three` are devices at taps, a fixed site; `four` owns gap
 // at within and is a shared stage (g.gap is in group G, so no device can
 // carry it).
 const SCHEMA = () => validatePipeline({
-  version: 1,
+  version: 2,
   sites: [
-    { id: 'behind', carrier: 'linear', law: 'sequence', orderable: false, coverage: 'glass', cost: 'fragment' },
+    { id: 'taps', carrier: 'linear', law: 'coupled', orderable: false, coverage: 'glass', cost: 'fragment' },
     { id: 'within', carrier: 'light', law: 'sum', orderable: false, coverage: 'glass', cost: 'fragment' },
   ],
   stages: [
-    { id: 'one', site: 'behind', scope: 'material', owns: ['blur', 'kind'], reads: ['blur', 'kind'], responses: [], animated: false },
-    { id: 'two', site: 'behind', scope: 'material', owns: ['depth', 'amount='], reads: ['depth', 'amount=', 'blur'], responses: [], animated: false },
-    { id: 'three', site: 'behind', scope: 'material', owns: ['gain'], reads: ['gain'], responses: [], animated: false },
+    { id: 'one', site: 'taps', scope: 'material', owns: ['blur', 'kind'], reads: ['blur', 'kind'], responses: [], animated: false },
+    { id: 'two', site: 'taps', scope: 'material', owns: ['depth', 'amount='], reads: ['depth', 'amount=', 'blur'], responses: [], animated: false },
+    { id: 'three', site: 'taps', scope: 'material', owns: ['gain'], reads: ['gain'], responses: [], animated: false },
     { id: 'four', site: 'within', scope: 'output', owns: ['gap'], reads: ['gap'], responses: [], animated: false },
   ],
   interactions: [
     { kind: 'attenuates', from: 'one', on: 'two', why: 'blur scales depth [expose]' },
   ],
+  chains: {},
 });
 const NODES = new Map([
   ['r.blur', 'blur'], ['r.inactive.blur', 'blur'], ['r.depth', 'depth'], ['r.inactive.depth', 'depth'],
@@ -79,7 +80,7 @@ test('a complete rack validates and comes back resolved', () => {
   const rack = validateRack(complete(), defs, SCHEMA(), DRY, NODES);
   assert.deepEqual(rack.shared, ['four']);
   const [one, two, three] = rack.devices;
-  assert.deepEqual([one.site, one.scope, one.family], ['behind', 'material', 'transmission']);
+  assert.deepEqual([one.site, one.scope, one.family], ['taps', 'material', 'transmission']);
   assert.equal(Object.hasOwn(one, 'requires'), false);
   assert.deepEqual(one.interactions, []);
   assert.equal(two.requires, 'one');
@@ -139,9 +140,10 @@ test('the drift case: a vendored schema that swaps the two behind optics fails t
 test('families follow the site', () => {
   assert.equal(familyOf('source'), 'source');
   assert.equal(familyOf('normal'), 'geometry');
-  for (const s of ['taps', 'behind', 'attenuation']) assert.equal(familyOf(s), 'transmission');
+  for (const s of ['taps', 'transmit']) assert.equal(familyOf(s), 'transmission');
   for (const s of ['within', 'specular', 'emissive']) assert.equal(familyOf(s), 'light');
-  assert.equal(familyOf('post'), 'post');
+  assert.equal(familyOf('film'), 'post');
+  for (const s of ['behind', 'attenuation', 'post']) assert.throws(() => familyOf(s), /has no family/);
   assert.throws(() => familyOf('encode'), /site encode has no family; no device may sit there/);
 });
 
