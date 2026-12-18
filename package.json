@@ -10,7 +10,7 @@
   "scripts": {
     "test": "npm run --silent test:node -- tests/*.test.js tests/commands/*.test.js tests/integrations/*/*.test.js tests/integrations/noctalia-plugin/contract.test.mjs && npm run --silent test:plugin-lua",
     "test:node": "node --test --test-reporter=dot --test-reporter-destination=stdout --test-reporter=./tests/support/summary-reporter.mjs --test-reporter-destination=stdout",
-    "test:plugin-lua": "command -v lua >/dev/null || { echo 'lua is required for the Noctalia plugin tests' >&2; exit 127; }; lua tests/integrations/noctalia-plugin/plugin_test.lua"
+    "test:plugin-lua": "command -v lua >/dev/null || { echo 'lua is required for the Noctalia plugin tests' >&2; exit 127; }; for suite in tests/integrations/noctalia-plugin/*_test.lua; do lua \"$suite\" || exit 1; done"
   },
   "dependencies": { "yaml": "^2.4.0" },
   "devDependencies": {
