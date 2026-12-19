@@ -294,6 +294,38 @@ test('real describe output satisfies the panel model validator', () => {
   }
 });
 
+test('glass.ring.accent and its solo subgroup heading show only under the familiar ring source', () => {
+  const familiar = describeStore({ base: { 'glass.ring.colorSource': 'familiar' } });
+  const noctalia = describeStore({ base: { 'glass.ring.colorSource': 'noctalia' } });
+  const manual = describeStore({ base: { 'glass.ring.colorSource': 'manual' } });
+  const [familiarReport, noctaliaReport, manualReport] = inspectModels([familiar, noctalia, manual]);
+
+  const accentHeading = 'Signal accent — any window with a signal';
+  const stableHeadings = [
+    'Band — every window',
+    'Focus light — focused window only',
+    'Attention light — any window with a signal',
+  ];
+
+  assert.equal(familiarReport.error, undefined);
+  assert.equal(familiarReport.cells['glass.ring.accent']?.kind, 'slider');
+  assert.equal(familiarReport.labels[accentHeading], true);
+
+  for (const [source, report] of [['noctalia', noctaliaReport], ['manual', manualReport]]) {
+    assert.equal(report.error, undefined, `${source}: ${report.error}`);
+    assert.equal(report.cells['glass.ring.accent'], undefined, `${source}: accent slider hides`);
+    assert.equal(report.labels[accentHeading], undefined, `${source}: solo subgroup heading hides`);
+  }
+
+  for (const [source, report] of [['familiar', familiarReport], ['noctalia', noctaliaReport], ['manual', manualReport]]) {
+    for (const heading of stableHeadings) {
+      assert.equal(report.labels[heading], true, `${source}: keeps ${heading}`);
+    }
+    assert.equal(report.cells['glass.ring.edgeTint']?.kind, 'toggle', `${source}: attention toggle stays`);
+    assert.equal(report.cells['glass.attention.intensity']?.kind, 'slider', `${source}: attention slider stays`);
+  }
+});
+
 
 test('pair controls reconcile real CLI transitions, locality, guards, and replacement', () => {
   const pair = (values, source = '/W.jpg') => ({ _source: source, ...values });

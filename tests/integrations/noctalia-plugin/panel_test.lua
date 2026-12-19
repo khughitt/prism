@@ -349,6 +349,94 @@ assert(not ok and tostring(message):find("mix row Blur cannot be hidden", 1, tru
 -- A malformed report is a broken contract, not a swatch.
 local badReport = gatedRing("noctalia", { value = 7, from = "x" })
 equal(panelError(badReport), "glass.ring.color has a malformed effective color")
+
+-- Accent strength is the sole row in its subgroup and hides outside familiar:
+-- its solo subgroup heading hides with it, Attention light stays visible,
+-- live switching (and rollback) updates immediately, hidden edits still count
+-- in Ring's section resets, and keyboard focus skips the hidden slider.
+local function gatedAccentRing(source, editedAccent)
+  local accent = ringParam("glass.ring.accent", "slider", editedAccent and 2 or 1, 545, {
+    subgroup = "Signal accent — any window with a signal",
+    when = { param = "glass.ring.colorSource", ["in"] = { "familiar" }, otherwise = "hidden" },
+  })
+  if editedAccent then
+    accent.default, accent.neutral, accent.fallback = 1, 1, 1
+    accent.layer, accent.held = "scratch", { "scratch" }
+  end
+  return ringModel({
+    ringParam("glass.ring.focus", "toggle", true, 500, { header = true }),
+    ringParam("glass.ring.colorSource", "select", source, 510, { subgroup = "Band — every window" }),
+    ringParam("glass.ring.color", "color", "#ccccff", 520, {
+      subgroup = "Band — every window",
+      when = { param = "glass.ring.colorSource", ["in"] = { "manual" }, otherwise = "effective" },
+    }),
+    accent,
+    ringParam("glass.ring.beamSpeed", "slider", 300, 550, { subgroup = "Focus light — focused window only" }),
+    ringParam("glass.ring.edgeTint", "toggle", true, 570, { subgroup = "Attention light — any window with a signal" }),
+    ringParam("glass.attention.intensity", "slider", 1, 572, { subgroup = "Attention light — any window with a signal" }),
+  })
+end
+
+local attentionHeading = "Ring:Attention light — any window with a signal:subgroup"
+local famAccentTree = renderModel(gatedAccentRing("familiar"))
+assert(byKey(famAccentTree, accentHeading)[1], "familiar shows Signal accent heading")
+assert(byKey(famAccentTree, "glass.ring.accent:row")[1], "familiar shows Accent strength row")
+
+for _, source in ipairs({ "noctalia", "manual" }) do
+  local hiddenTree = renderModel(gatedAccentRing(source))
+  equal(byKey(hiddenTree, accentHeading)[1], nil, source .. " hides solo Signal accent heading")
+  equal(byKey(hiddenTree, "glass.ring.accent:row")[1], nil, source .. " hides Accent strength row")
+  for _, kept in ipairs({ bandHeading, lightHeading, attentionHeading, "glass.ring.edgeTint:row", "glass.attention.intensity:row" }) do
+    assert(byKey(hiddenTree, kept)[1], source .. " keeps " .. kept)
+  end
+end
+
+-- Live switch from familiar to manual hides the row and solo heading at once;
+-- a rejected write reconciling back to familiar restores both.
+local accentSwitch = gatedAccentRing("familiar")
+local accentSwitchTree = renderModel(accentSwitch)
+sourceCell(accentSwitchTree).children[2].props.onChange(2)
+equal(byKey(host.rendered, accentHeading)[1], nil, "switching to manual hides solo Signal accent heading at once")
+equal(byKey(host.rendered, "glass.ring.accent:row")[1], nil, "switching to manual hides Accent strength at once")
+host.commandCallback({ exitCode = 1, stdout = "", stderr = "rejected" })
+for _, param in ipairs(accentSwitch.params) do
+  if param.key == "glass.ring.colorSource" then param.value = "familiar" end
+end
+host.described(host.describeOk())
+assert(byKey(host.rendered, accentHeading)[1], "rollback to familiar restores solo Signal accent heading")
+assert(byKey(host.rendered, "glass.ring.accent:row")[1], "rollback to familiar restores Accent strength")
+
+-- Presentation-only gate: a hidden edited Accent strength still counts in
+-- Ring's section revert and neutralize buttons.
+local hiddenEdited = renderModel(gatedAccentRing("noctalia", true))
+equal(byKey(hiddenEdited, "glass.ring.accent:row")[1], nil, "edited Accent strength still hides under noctalia")
+local hasRingRevert, hasRingNeutral = false, false
+for _, button in ipairs(collect(hiddenEdited, "button")) do
+  if button.props.tooltip == "Revert section (1)" and button.props.opacity == 1.0 then hasRingRevert = true end
+  if button.props.tooltip == "Neutralize section (1)" and button.props.opacity == 1.0 then hasRingNeutral = true end
+end
+assert(hasRingRevert, "hidden edited Accent strength still counts in Ring revert")
+assert(hasRingNeutral, "hidden edited Accent strength still counts in Ring neutralize")
+
+-- Keyboard focus walk skips hidden Accent strength under noctalia and visits
+-- it under familiar.
+local function visitedFocusKeys(model)
+  renderModel(model)
+  local seen = {}
+  for _ = 1, 12 do
+    onKey("j", true)
+    for _, row in ipairs(collect(host.rendered, "row")) do
+      if row.props.fill == "primary/0.12" and row.props.key then seen[row.props.key] = true end
+    end
+  end
+  return seen
+end
+local nocVisited = visitedFocusKeys(gatedAccentRing("noctalia"))
+equal(nocVisited["glass.ring.accent"], nil, "keyboard focus skips hidden Accent strength under noctalia")
+assert(nocVisited["glass.ring.beamSpeed"], "keyboard focus still reaches Ring's visible sliders")
+assert(nocVisited["glass.attention.intensity"], "keyboard focus still reaches Attention light sliders")
+local famVisited = visitedFocusKeys(gatedAccentRing("familiar"))
+assert(famVisited["glass.ring.accent"], "keyboard focus visits Accent strength under familiar")
 end)()
 
 -- A full render costs 10-14 ms of the host's 25 ms per-callback CPU budget in
