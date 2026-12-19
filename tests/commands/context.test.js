@@ -842,3 +842,43 @@ test('context list and show omit retired pair-layout fields and ignore stray pre
   assert.equal(badDoc.warnings.length, 1);
   assert.match(badDoc.warnings[0].detail, /profile Broken:.*invalid YAML/);
 });
+
+test('context list reads each profile file once and omits a profile removed mid-scan', async (t) => {
+  writeLook('Aurora', { values: { 'glass.ior': 1.3 }, wallpapers: { w1: { source: '/a', values: {} } } });
+  writeLook('constructor', { values: { 'glass.ior': 1.4 }, wallpapers: {} });
+  fs.writeFileSync(contextPath('profile', 'Broken'), 'glass.ior: [\n');
+  const auroraFile = contextPath('profile', 'Aurora');
+  const brokenFile = contextPath('profile', 'Broken');
+  const vanishedFile = contextPath('profile', 'constructor');
+
+  const counts = new Map();
+  const originalRead = fs.readFileSync;
+  t.mock.method(fs, 'readFileSync', function (file, ...rest) {
+    const key = String(file);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    if (key === vanishedFile) {
+      fs.rmSync(vanishedFile, { force: true });
+      const err = new Error(`ENOENT: ${vanishedFile}`);
+      err.code = 'ENOENT';
+      throw err;
+    }
+    return originalRead.call(this, file, ...rest);
+  });
+
+  const listed = await runCaptured(['--json', 'context', 'list']);
+  assert.equal(listed.code, 0, listed.stderr);
+  const doc = JSON.parse(listed.stdout);
+  assert.equal(counts.get(auroraFile), 1, 'valid profile YAML is read once');
+  assert.equal(counts.get(brokenFile), 1, 'malformed profile YAML is read once');
+  assert.equal(counts.get(vanishedFile), 1, 'disappeared profile YAML is checked once');
+  assert.deepEqual(doc.contexts.map((c) => [c.name, c.error !== null]), [
+    ['Aurora', false],
+    ['Broken', true],
+  ]);
+  assert.equal(doc.errors.length, 1);
+  assert.equal(doc.errors[0].look, 'Broken');
+  assert.match(doc.errors[0].detail, /invalid YAML/);
+  assert.deepEqual(doc.pairs, [
+    { look: 'Aurora', id: 'w1', source: '/a', active: false, untuned: false },
+  ]);
+});

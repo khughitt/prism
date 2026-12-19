@@ -135,23 +135,24 @@ async function runContext(sub, rest, { defs, manifests, emit, eprint, json, runn
         const active = readActive();
         const pairs = [];
         const errors = [];
+        const inspected = new Map();
         for (const look of [null, ...listed.profile]) {
           try {
             const document = readLook(look);
+            if (document === null) continue;
+            if (look !== null) inspected.set(look, { error: null });
             for (const [id, pair] of Object.entries(document.wallpapers).sort(([left], [right]) => left.localeCompare(right))) {
               pairs.push({ look, id, source: pair.source });
             }
           } catch (error) {
             errors.push({ look, message: error.message });
+            if (look !== null) inspected.set(look, { error: error.message });
           }
         }
         return {
           active,
           all: listed,
-          inspected: Object.fromEntries(listed.profile.map((name) => {
-            try { return [name, inspectContext('profile', name)]; }
-            catch (error) { return [name, { error: error.message }]; }
-          })),
+          inspected,
           pairs, errors,
           scratch: readScratch(),
         };
@@ -160,8 +161,8 @@ async function runContext(sub, rest, { defs, manifests, emit, eprint, json, runn
       const lines = [];
       const contexts = [];
       for (const name of all.profile) {
-        const entry = inspected[name];
-        if (entry === null) continue;
+        const entry = inspected.get(name);
+        if (entry === undefined) continue;
         contexts.push({ kind: 'profile', name, active: name === active.profile, error: entry.error });
         if (entry.error !== null) lines.push(`! profile ${name}  ${entry.error} — run 'prism doctor'\n`);
         else lines.push(`${name === active.profile ? '*' : ' '} profile ${name}\n`);
