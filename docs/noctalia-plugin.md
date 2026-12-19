@@ -93,7 +93,12 @@ Rack cards keep their mix row visible, with the head light as the sole bypass
 control; a compact restore button appears beside the light only while scratch
 holds a bypass edit. Cards with visible detail rows or shared controls carry a
 chevron and shell-session expansion state; cards with nothing else to expand
-omit both. Requires-bypassed cards use the hollow indicator.
+omit both. The rack header carries one ghost expand/collapse-all button while
+any card is expandable (`chevrons-down` / "Show every card's details" while any
+expandable card is collapsed, flipping to `chevrons-up` / "Hide every card's
+details" once all expandable cards are open), sharing the same shell-session
+expansion state with individual chevrons. Requires-bypassed cards use the hollow
+indicator.
 
 Every visible parameter row keeps its revert/reset affordance even when
 inactive, dimmed and handler-guarded for no-op (unlike the compact bypass

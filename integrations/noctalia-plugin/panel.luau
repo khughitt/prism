@@ -987,9 +987,7 @@ local function deviceCard(card, expandable, expanded)
   }, children)
 end
 
-local function retainedCard(card)
-  local expandable = hasDetails(card)
-  local expanded = expandable and state.expanded[card.device] == true
+local function retainedCard(card, expandable, expanded)
   return Retain.get(memo, "d:" .. card.device, cardSignature(card, expandable, expanded),
     function() return deviceCard(card, expandable, expanded) end)
 end
@@ -1034,7 +1032,7 @@ local function resetModeButtons(scope, group, params)
   return buttons
 end
 
-local function sectionHeader(name, toggle, sectionParams, color)
+local function sectionHeader(name, toggle, sectionParams, color, extra)
   local toggleKey = toggle and toggle.key
   local children = {
     ui.label({text = name, fontSize = 15, fontWeight = "bold", flexGrow = 1, color = color}),
@@ -1045,25 +1043,27 @@ local function sectionHeader(name, toggle, sectionParams, color)
       onChange = function(value) writeParam(toggleKey, value == true or value == "true") end,
     }) or ui.spacer({}),
   }
+  if extra ~= nil then children[#children + 1] = extra end
   for _, button in ipairs(resetModeButtons("section", name, sectionParams)) do children[#children + 1] = button end
   return ui.row({gap = 8, align = "center"}, children)
 end
 
--- A header draws its name, color, toggle, and the three counts its reset
--- buttons report; whether the mirror button shows is whether pairs exist.
-local function sectionHeaderSignature(name, toggle, params, color)
+-- A header draws its name, color, toggle, any rack control, and the three
+-- counts its reset buttons report; whether the mirror button shows is whether
+-- pairs exist.
+local function sectionHeaderSignature(name, toggle, params, color, extraSig)
   local pairsShown = #Presentation.pairsOf(params) > 0
   return table.concat({
     name, color,
     toggle ~= nil and state.structure.digest[toggle.key] or "", toggle ~= nil and sig(toggle.value) or "",
     Presentation.editedCount(params), pairsShown and Presentation.symmetricCount(params) or -1,
-    Presentation.neutralCount(params),
+    Presentation.neutralCount(params), extraSig or "",
   }, "\1")
 end
 
-local function retainedSectionHeader(name, toggle, params, color)
-  return Retain.get(memo, "s:" .. name, sectionHeaderSignature(name, toggle, params, color),
-    function() return sectionHeader(name, toggle, params, color) end)
+local function retainedSectionHeader(name, toggle, params, color, extraSig, buildExtra)
+  return Retain.get(memo, "s:" .. name, sectionHeaderSignature(name, toggle, params, color, extraSig),
+    function() return sectionHeader(name, toggle, params, color, buildExtra and buildExtra() or nil) end)
 end
 
 -- Keep-in-look goes to the loaded profile, else to Default.
@@ -1127,13 +1127,65 @@ local function appendSection(children, section, color)
   end
 end
 
+local function rackExpansionState(cards, gateMap)
+  local expandable, expanded = 0, 0
+  for _, card in ipairs(cards) do
+    if hasDetails(card, gateMap) then
+      expandable = expandable + 1
+      if state.expanded[card.device] == true then expanded = expanded + 1 end
+    end
+  end
+  return expandable, expanded
+end
+
+local function rackExpandButton(group, allExpanded)
+  return ui.button({
+    key = group .. ":expand-all",
+    glyph = allExpanded and "chevrons-up" or "chevrons-down",
+    variant = "ghost",
+    controlSize = "sm",
+    tooltip = allExpanded and "Hide every card's details" or "Show every card's details",
+    onClick = function()
+      local rack = state.structure and state.structure.rack
+      if rack == nil then return end
+      local liveGates = Presentation.gates(state.model.params)
+      local expandable, expanded = rackExpansionState(rack.cards, liveGates)
+      if expandable == 0 then return end
+      local expand = expanded < expandable
+      for _, card in ipairs(rack.cards) do
+        if expand then
+          if hasDetails(card, liveGates) then state.expanded[card.device] = true end
+        else
+          state.expanded[card.device] = nil
+        end
+      end
+      render()
+    end,
+  })
+end
+
 local function appendRack(children, rack, color)
+  local expandableCount, expandedCount = 0, 0
+  local cardStates = {}
+  for index, card in ipairs(rack.cards) do
+    local expandable = hasDetails(card)
+    local expanded = expandable and state.expanded[card.device] == true
+    if expandable then
+      expandableCount = expandableCount + 1
+      if expanded then expandedCount = expandedCount + 1 end
+    end
+    cardStates[index] = expanded and 2 or (expandable and 1 or 0)
+  end
+  local expandMode = expandableCount == 0 and "" or (expandedCount == expandableCount and "all" or "some")
   children[#children + 1] = ui.separator({spacing = 6, color = color})
-  children[#children + 1] = retainedSectionHeader(rack.group, rack.header, state.structure.paramsOf[rack.group], color)
+  children[#children + 1] = retainedSectionHeader(
+    rack.group, rack.header, state.structure.paramsOf[rack.group], color, expandMode,
+    expandableCount > 0 and function() return rackExpandButton(rack.group, expandedCount == expandableCount) end or nil)
   children[#children + 1] = matrixHeader(rack.group, cardPadding)
-  for _, card in ipairs(rack.cards) do
+  for index, card in ipairs(rack.cards) do
+    local mode = cardStates[index]
     noteCardFocus(card)
-    children[#children + 1] = retainedCard(card)
+    children[#children + 1] = retainedCard(card, mode > 0, mode == 2)
   end
 end
 

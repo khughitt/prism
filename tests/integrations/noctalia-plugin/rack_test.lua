@@ -699,6 +699,113 @@ equal(chevron("noise").props.tooltip, "Show details")
   host.described(host.describeOk())
 end)()
 
+-- Rack header expand/collapse-all control: one ghost sm button over expandable
+-- cards, sharing state.expanded with individual chevrons.
+;(function()
+  local savedModel = host.model
+  local multi = host.copy(savedModel)
+  multi.params[#multi.params + 1] = {
+    key = "glass.tintSource", value = "noctalia", default = "noctalia", layer = "default", fallback = "noctalia",
+    held = {}, neutral = "manual", effectiveDrag = "release", values = { "familiar", "noctalia", "manual" },
+    ui = { control = "select", group = "Glass", order = 15, label = "Tint source" },
+  }
+  multi.params[#multi.params + 1] = {
+    key = "glass.tintAccentMix", value = 0.3, default = 0.1, layer = "default", fallback = 0.1,
+    held = {}, neutral = 0, effectiveDrag = "release", range = { 0, 1 },
+    ui = { control = "slider", group = "Focus", order = 244, step = 0.01, label = "Palette accent mix",
+      when = { param = "glass.tintSource", ["in"] = { "noctalia" }, otherwise = "hidden" } },
+  }
+  multi.rack.devices[1].shared = { "glass.tintAccentMix" }
+  H.renderModel(multi)
+
+  local function expandAllButton()
+    return byKey(host.rendered, "Focus:expand-all")[1]
+  end
+
+  local btn = expandAllButton()
+  assert(btn, "rack header carries expand-all button while expandable cards exist")
+  equal(btn.props.variant, "ghost")
+  equal(btn.props.controlSize, "sm")
+  equal(btn.props.glyph, "chevrons-down")
+  equal(btn.props.tooltip, "Show every card's details")
+  equal(byKey(host.rendered, "Glass:expand-all")[1], nil, "ordinary sections carry no expand-all button")
+  equal(byKey(host.rendered, "Ring:expand-all")[1], nil, "ordinary sections carry no expand-all button")
+
+  -- Mixed state: opening one card leaves the rack button on expand-all, which
+  -- opens the remaining collapsed cards without writing parameters.
+  local commandsBeforeBulk = #host.commands
+  chevron("noise").props.onClick()
+  equal(chevron("noise").props.tooltip, "Hide details")
+  equal(chevron("backdrop").props.tooltip, "Show details")
+  equal(expandAllButton().props.glyph, "chevrons-down", "mixed state keeps chevrons-down")
+  equal(expandAllButton().props.tooltip, "Show every card's details", "mixed state prompts to expand remaining cards")
+
+  expandAllButton().props.onClick()
+  equal(#host.commands, commandsBeforeBulk, "expand-all must not write parameters")
+  equal(chevron("noise").props.tooltip, "Hide details", "already-open card stays expanded")
+  equal(chevron("backdrop").props.tooltip, "Hide details", "collapsed card expands")
+  equal(chevron("saturation"), nil, "non-expandable card stays without chevron")
+  equal(expandAllButton().props.glyph, "chevrons-up", "all expanded flips glyph to chevrons-up")
+  equal(expandAllButton().props.tooltip, "Hide every card's details", "all expanded flips tooltip to collapse-all")
+
+  -- Individual chevron shares state.expanded: closing one card flips the
+  -- header button back to expand-all.
+  chevron("backdrop").props.onClick()
+  equal(expandAllButton().props.glyph, "chevrons-down")
+  equal(expandAllButton().props.tooltip, "Show every card's details")
+  expandAllButton().props.onClick()
+  equal(expandAllButton().props.glyph, "chevrons-up")
+
+  -- Collapse-all closes every expanded card and flips back to expand-all.
+  expandAllButton().props.onClick()
+  equal(#host.commands, commandsBeforeBulk, "collapse-all must not write parameters")
+  equal(chevron("noise").props.tooltip, "Show details")
+  equal(chevron("backdrop").props.tooltip, "Show details")
+  equal(expandAllButton().props.glyph, "chevrons-down")
+  equal(expandAllButton().props.tooltip, "Show every card's details")
+
+  -- Expand-all from all-collapsed opens every expandable card in one click,
+  -- and survives close/reopen within the session.
+  expandAllButton().props.onClick()
+  equal(chevron("noise").props.tooltip, "Hide details")
+  equal(chevron("backdrop").props.tooltip, "Hide details")
+  equal(expandAllButton().props.glyph, "chevrons-up")
+  onClose()
+  onOpen({})
+  host.described(host.describeOk())
+  equal(expandAllButton().props.glyph, "chevrons-up", "expand-all state survives close and reopen")
+
+  -- Gate change: closing backdrop's only detail while noise is open leaves all
+  -- remaining expandable cards open (chevrons-up); when no card is expandable,
+  -- the button hides and a stale pre-tick closure is inert.
+  chevron("backdrop").props.onClick()
+  equal(expandAllButton().props.glyph, "chevrons-down")
+  H.cellFor(host.rendered, "glass.tintSource").children[2].props.onChange(2)
+  equal(chevron("backdrop"), nil)
+  equal(expandAllButton().props.glyph, "chevrons-up", "gating out the only collapsed card flips header to collapse-all")
+
+  local staleBulk = expandAllButton()
+  local noDetails = host.copy(multi)
+  noDetails.params[#noDetails.params - 1].value = "manual"
+  for index = #noDetails.params, 1, -1 do
+    if noDetails.params[index].key == "glass.noiseType" then table.remove(noDetails.params, index) end
+  end
+  noDetails.rack.devices[3].shared = {}
+  host.model = noDetails
+  update(); update()
+  host.rawDescribed(host.describeOk())
+  local treeBeforeBulkTick = host.rendered
+  staleBulk.props.onClick()
+  assert(host.rendered == treeBeforeBulkTick, "stale expand-all click before frame tick respects live empty details")
+  onFrameTick(16)
+  equal(expandAllButton(), nil, "rack header omits expand-all button when no card is expandable")
+
+  host.model = savedModel
+  H.load("panel.luau")
+  onOpen({})
+  host.described(host.describeOk())
+end)()
+
 -- A plain matrix section outside the rack still renders.
 local extraSliders = {}
 for _, node in ipairs(collect(host.rendered, "slider")) do extraSliders[node.props.key] = true end

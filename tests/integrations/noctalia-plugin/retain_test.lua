@@ -114,6 +114,10 @@ end)()
     if button.props.tooltip == "Hide details" then button.props.onClick(); break end
   end
   retainedMatchesFresh("a collapsed card")
+  byKey(host.rendered, "Focus:expand-all")[1].props.onClick()
+  retainedMatchesFresh("expand all rack cards")
+  byKey(host.rendered, "Focus:expand-all")[1].props.onClick()
+  retainedMatchesFresh("collapse all rack cards")
 
   -- A gate that hides or reveals a card's only detail toggles expandability
   -- without changing the device digest or bypass/mix signatures.

@@ -180,10 +180,18 @@ local function inspect(model)
   env.onFrameTick(16)
 
   -- Every card starts collapsed; the contract is that each control kind can
-  -- be drawn, so open them all before reading the rows.
+  -- be drawn, so open them all with the rack header control before reading.
+  local expandAll
   for _, node in ipairs(collect(rendered)) do
-    if node.kind == "button" and node.props.tooltip == "Show details" then node.props.onClick() end
+    if node.kind == "button" and node.props.key == "Focus:expand-all" then expandAll = node; break end
   end
+  assert(expandAll and expandAll.props.glyph == "chevrons-down", "rack header starts with chevrons-down")
+  expandAll.props.onClick()
+  local collapseAll
+  for _, node in ipairs(collect(rendered)) do
+    if node.kind == "button" and node.props.key == "Focus:expand-all" then collapseAll = node; break end
+  end
+  assert(collapseAll and collapseAll.props.glyph == "chevrons-up", "expand-all flips rack header to chevrons-up")
 
   -- render() puts the error label first and hides it when there is nothing to
   -- say, so its text is exactly what validateModel returned.
