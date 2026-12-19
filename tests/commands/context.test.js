@@ -98,6 +98,11 @@ test('list discovers identical ids in every look and show can inspect an inactiv
     '_source: /dark\nglass.ior: 1.4\n');
   assert.equal((await runCaptured(['context', 'show', 'wallpaper', 'w1', '--look', 'default'])).stdout,
     '_source: /default\nglass.ior: 1.2\n');
+  assert.equal((await runCaptured(['context', 'show', '--look', 'profile:Dark', 'wallpaper', 'w1'])).stdout,
+    '_source: /dark\nglass.ior: 1.4\n');
+  const badLook = await runCaptured(['context', 'show', 'profile', 'Aurora', '--look', 'default']);
+  assert.equal(badLook.code, 1);
+  assert.match(badLook.stderr, /usage: prism context show wallpaper <id> \[--look <look-token>\]/);
   assert.match((await runCaptured(['context', 'show', 'profile', 'Aurora'])).stdout, /_wallpapers:\n  w1:/);
 });
 

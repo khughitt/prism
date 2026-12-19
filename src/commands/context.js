@@ -13,7 +13,6 @@ import { readScratch } from '../scratch.js';
 import { checkLayer, resolveLayered, writeResolved } from '../resolve.js';
 import { fanOut } from '../fanout.js';
 import { carryScratch } from '../carry.js';
-import { expectedArgs } from './table.js';
 import { load } from './load.js';
 import { report, UNCHANGED } from './outcome.js';
 
@@ -127,7 +126,7 @@ function requireOnScreen(active, id) {
 // A verb that changes the slots returns changeSlots' { changedKeys, result } for context()
 // to report; every other verb emits its own value (one JSON object, or the text) and
 // returns null.
-async function runContext(sub, rest, { defs, manifests, emit, eprint, json, runner }) {
+async function runContext(sub, positionals, options, { defs, manifests, emit, eprint, json, runner }) {
   switch (sub) {
     case 'list': {
       const listing = await withLock(lockPath(), async () => {
@@ -198,12 +197,12 @@ async function runContext(sub, rest, { defs, manifests, emit, eprint, json, runn
     // Showing the file is what was asked for, so a file that does not parse is
     // printed as it is, with the reason on stderr.
     case 'show': {
-      const lookFlag = rest[2] === '--look' && rest.length === 4;
-      const { kind, name } = kindAndName(lookFlag ? rest.slice(0, 2) : rest);
+      const { kind, name } = kindAndName(positionals);
+      const lookFlag = options.look !== undefined;
       let look;
       if (lookFlag) {
         if (kind !== 'wallpaper') throw usage('show wallpaper <id> [--look <look-token>]');
-        look = parseLookToken(rest[3]);
+        look = parseLookToken(options.look);
       }
       const { entry, profileDoc } = await withLock(lockPath(), async () => {
         const selectedLook = lookFlag ? look : readActive().profile ?? null;
@@ -228,7 +227,7 @@ async function runContext(sub, rest, { defs, manifests, emit, eprint, json, runn
     }
 
     case 'activate': {
-      const { kind, name } = kindAndName(rest);
+      const { kind, name } = kindAndName(positionals);
       return changeSlots({ defs, manifests, runner }, (active) => {
         const context = requireContext(kind, name);
         return kind === 'wallpaper'
@@ -238,7 +237,7 @@ async function runContext(sub, rest, { defs, manifests, emit, eprint, json, runn
     }
 
     case 'deactivate': {
-      const [kind] = rest;
+      const [kind] = positionals;
       assertKind(kind);
       return changeSlots({ defs, manifests, runner }, (active) => {
         if (kind === 'wallpaper' && active.wallpaper === undefined) throw new Error('no active wallpaper');
@@ -249,8 +248,8 @@ async function runContext(sub, rest, { defs, manifests, emit, eprint, json, runn
     }
 
     case 'delete': {
-      const { args: positional, expected } = parseExpectedSlots(rest);
-      const { kind, name } = kindAndName(positional);
+      const expected = parseExpectedSlots(options);
+      const { kind, name } = kindAndName(positionals);
       let wasActive = false;
       return changeSlots({ defs, manifests, runner }, (active) => {
         if (readContextText(kind, name) === null) throw new Error(`${kind} ${name}: no such context`);
@@ -279,9 +278,8 @@ async function runContext(sub, rest, { defs, manifests, emit, eprint, json, runn
     // is active and untuned. The id names what the caller believes is on
     // screen, so a panel drawn before a rotation cannot clear the wrong one.
     case 'clear': {
-      const { args: positional, expected } = parseExpectedSlots(rest);
-      if (positional[0] !== 'wallpaper') throw usage('clear wallpaper <id>');
-      const id = positional[1];
+      const expected = parseExpectedSlots(options);
+      const id = positionals[1];
       assertName(id);
       return changeSlots({ defs, manifests, runner }, (active) => {
         requireOnScreen(active, id);
@@ -299,8 +297,8 @@ async function runContext(sub, rest, { defs, manifests, emit, eprint, json, runn
     // resolved.json and the sinks are never touched. A wallpaper's name is a
     // hash of its path, so it has nothing to rename.
     case 'rename': {
-      const { args: positional, expected } = parseExpectedSlots(rest);
-      const [kind, from, to] = positional;
+      const expected = parseExpectedSlots(options);
+      const [kind, from, to] = positionals;
       assertKind(kind);
       assertName(from);
       assertName(to);
@@ -336,7 +334,7 @@ async function runContext(sub, rest, { defs, manifests, emit, eprint, json, runn
     // re-set) changes nothing; a different one carries the screen across
     // (carryScratch) and activates the new one in the same locked step.
     case 'wallpaper': {
-      const wallpaper = canonicalWallpaperPath(rest[0]);
+      const wallpaper = canonicalWallpaperPath(positionals[0]);
       const id = wallpaperId(wallpaper);
       return changeSlots({ defs, manifests, runner }, (active) => (
         active.wallpaper?.id === id ? active : { ...active, wallpaper: { id, path: wallpaper } }), { intent: 'wallpaper' });
@@ -347,15 +345,10 @@ async function runContext(sub, rest, { defs, manifests, emit, eprint, json, runn
   }
 }
 
-function contextArgs(verb, positionals, options) {
-  if (verb === 'show') return options.look !== undefined ? [...positionals, '--look', options.look] : [...positionals];
-  return expectedArgs(positionals, options);
-}
-
 export async function context({ cmd, positionals, options }, io) {
   const { defs, manifests } = load();
   const verb = cmd.path[1];
   const { emit, eprint, json, runner } = io;
-  const change = await runContext(verb, contextArgs(verb, positionals, options), { defs, manifests, emit, eprint, json, runner });
+  const change = await runContext(verb, positionals, options, { defs, manifests, emit, eprint, json, runner });
   return change === null ? 0 : report(change.result ?? UNCHANGED, io, change.changedKeys);
 }

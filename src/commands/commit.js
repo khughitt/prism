@@ -4,16 +4,14 @@ import { lockPath } from '../paths.js';
 import { assertName, readLook, writeLook, writeRuntime, parseExpectedSlots, assertExpectedSlots, readRuntime } from '../contexts.js';
 import { loadLayers, loadStore } from '../layers.js';
 import { resolveLayered } from '../resolve.js';
-import { expectedArgs } from './table.js';
 import { load } from './load.js';
 
 const usage = () => new Error('usage: prism commit base | profile [<name>] | wallpaper <id>');
 
 // Returns { destination, name, keys }: the look written and the scratch keys it took.
-async function runCommit(args, { defs }) {
-  const { args: positional, expected } = parseExpectedSlots(args);
-  const [destination, ...rest] = positional;
-  if (!['base', 'profile', 'wallpaper'].includes(destination)) throw usage();
+async function runCommit(positionals, options, { defs }) {
+  const expected = parseExpectedSlots(options);
+  const [destination, ...rest] = positionals;
   if ((destination === 'base' && rest.length !== 0)
       || (destination === 'profile' && rest.length > 1)
       || (destination === 'wallpaper' && rest.length !== 1)) throw usage();
@@ -69,6 +67,6 @@ async function runCommit(args, { defs }) {
 
 export async function commit({ positionals, options }, { emit }) {
   const { defs } = load();
-  emit(await runCommit(expectedArgs(positionals, options), { defs }), '');
+  emit(await runCommit(positionals, options, { defs }), '');
   return 0;
 }

@@ -36,31 +36,25 @@ export function parseLookToken(token) {
   return name;
 }
 
-export function parseExpectedSlots(args) {
-  const first = args.findIndex((arg) => arg === '--expect-look' || arg === '--expect-wallpaper');
-  if (first < 0) return { args, expected: null };
-  const suffix = args.slice(first);
-  if (suffix.length !== 4) throw new Error('expected slots require both --expect-look and --expect-wallpaper');
-  const flags = {};
-  for (let index = 0; index < suffix.length; index += 2) {
-    const flag = suffix[index];
-    if (!['--expect-look', '--expect-wallpaper'].includes(flag) || Object.hasOwn(flags, flag)) {
-      throw new Error('expected slots require one --expect-look and one --expect-wallpaper');
-    }
-    flags[flag] = suffix[index + 1];
-  }
-  if (!Object.hasOwn(flags, '--expect-look') || !Object.hasOwn(flags, '--expect-wallpaper')) {
+/**
+ * @param {{ 'expect-look'?: string, 'expect-wallpaper'?: string }} options
+ * @returns {ExpectedSlots | null}
+ */
+export function parseExpectedSlots(options) {
+  const look = options['expect-look'];
+  const wallpaper = options['expect-wallpaper'];
+  if (look === undefined && wallpaper === undefined) return null;
+  if (look === undefined || wallpaper === undefined) {
     throw new Error('expected slots require both --expect-look and --expect-wallpaper');
   }
-  const wallpaper = flags['--expect-wallpaper'];
-  const profile = parseLookToken(flags['--expect-look']);
+  const profile = parseLookToken(look);
   let id = null;
   if (wallpaper !== 'none') {
     if (!wallpaper?.startsWith('id:')) throw new Error(`invalid expected wallpaper token ${JSON.stringify(wallpaper)}`);
     id = wallpaper.slice(3);
     assertName(id);
   }
-  return { args: args.slice(0, first), expected: { profile, wallpaper: id } };
+  return { profile, wallpaper: id };
 }
 
 /**

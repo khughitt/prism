@@ -130,3 +130,21 @@ test('retired pinned refusal validates the active profile before checking wallpa
   assert.throws(() => contexts.readActive(), /invalid context name/);
   assert.equal(fs.readFileSync(activePath(), 'utf8'), original);
 });
+
+test('parseExpectedSlots reads parsed option objects directly and preserves error semantics', () => {
+  assert.equal(contexts.parseExpectedSlots({}), null);
+  assert.deepEqual(contexts.parseExpectedSlots({ 'expect-look': 'default', 'expect-wallpaper': 'none' }),
+    { profile: null, wallpaper: null });
+  assert.deepEqual(contexts.parseExpectedSlots({ 'expect-look': 'profile:Aurora', 'expect-wallpaper': 'id:w1' }),
+    { profile: 'Aurora', wallpaper: 'w1' });
+  assert.throws(() => contexts.parseExpectedSlots({ 'expect-look': 'default' }),
+    /expected slots require both --expect-look and --expect-wallpaper/);
+  assert.throws(() => contexts.parseExpectedSlots({ 'expect-wallpaper': 'none' }),
+    /expected slots require both --expect-look and --expect-wallpaper/);
+  assert.throws(() => contexts.parseExpectedSlots({ 'expect-look': 'Aurora', 'expect-wallpaper': 'none' }),
+    /invalid expected look token/);
+  assert.throws(() => contexts.parseExpectedSlots({ 'expect-look': 'default', 'expect-wallpaper': 'w1' }),
+    /invalid expected wallpaper token/);
+  assert.throws(() => contexts.parseExpectedSlots({ 'expect-look': 'default', 'expect-wallpaper': 'id:bad name' }),
+    /invalid context name/);
+});
