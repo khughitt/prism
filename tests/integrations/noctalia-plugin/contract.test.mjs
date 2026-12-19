@@ -195,11 +195,23 @@ local function inspect(model)
   -- render() puts the error label first and hides it when there is nothing to
   -- say, so its text is exactly what validateModel returned.
   local errorLabel = rendered.children[1]
-  local report = {error = errorLabel.props.visible and errorLabel.props.text or nil, cells = {}, labels = {}}
+  local report = {
+    error = errorLabel.props.visible and errorLabel.props.text or nil,
+    cells = {},
+    labels = {},
+    chevrons = {},
+    bypassResets = {},
+  }
   local byKey = {}
   for _, param in ipairs(model.params) do byKey[param.key] = true end
   for _, node in ipairs(collect(rendered)) do
     if node.kind == "label" and node.props.text then report.labels[node.props.text] = true end
+    if node.kind == "button" and (node.props.tooltip == "Show details" or node.props.tooltip == "Hide details") then
+      report.chevrons[node.props.key or "unknown"] = true
+    end
+    if node.kind == "button" and node.props.key and node.props.key:sub(-13) == ":bypass-reset" then
+      report.bypassResets[node.props.key] = true
+    end
     -- controlCell keys its row with the bare parameter key; the row column and
     -- the slider inside it both suffix theirs.
     if node.kind == "row" and byKey[node.props.key] then
@@ -276,7 +288,7 @@ test('real describe output satisfies the panel model validator', () => {
       const expected = controlNode[param.ui.control];
       assert.ok(expected, `describe emits control kind ${param.ui.control}, which the panel cannot draw`);
       emitted.add(param.ui.control);
-      // The title and section-header toggles render in headers, not in rows.
+      // The title, section-header, and rack bypass toggles render outside parameter rows.
       const cell = report.cells[param.key];
       if (!cell) continue;
       assert.equal(cell.kind, expected, `${param.key} drew ${cell.kind}, not ${expected}`);
@@ -292,6 +304,39 @@ test('real describe output satisfies the panel model validator', () => {
     assert.deepEqual([...emitted].filter((control) => !drawn.has(control)), [],
       'control kinds describe emits that no parameter row drew');
   }
+
+  // Real rack bypass contract: no bypass rows inside expanded cards, chevrons
+  // only on cards with rows or shared controls, and a compact reset beside the
+  // light when scratch holds a bypass edit (including false over base = true,
+  // while setting back to the underlying default normalizes scratch empty).
+  const bypassEdited = describeStore({ base: { 'glass.bypass.saturation': true } }, (run) => {
+    assert.equal(run(['set', 'glass.bypass.fringing', 'true']).status, 0);
+    assert.equal(run(['set', 'glass.bypass.saturation', 'false']).status, 0);
+  });
+  const bypassNormalized = describeStore({}, (run) => {
+    assert.equal(run(['set', 'glass.bypass.fringing', 'true']).status, 0);
+    assert.equal(run(['set', 'glass.bypass.fringing', 'false']).status, 0);
+  });
+  const [bypassReport, normalizedReport] = inspectModels([bypassEdited, bypassNormalized]);
+  assert.equal(bypassReport.error, undefined);
+  assert.equal(normalizedReport.error, undefined);
+  for (const device of bypassEdited.rack.devices) {
+    assert.equal(bypassReport.cells[device.bypass], undefined,
+      `${device.bypass} must not render as an expanded row`);
+  }
+  assert.deepEqual(Object.keys(bypassReport.chevrons).sort(), [
+    'aurora:chevron',
+    'backdrop:chevron',
+    'distortion:chevron',
+    'noise:chevron',
+    'refraction:chevron',
+    'tint:chevron',
+  ]);
+  assert.deepEqual(Object.keys(bypassReport.bypassResets).sort(), [
+    'fringing:bypass-reset',
+    'saturation:bypass-reset',
+  ]);
+  assert.deepEqual(Object.keys(normalizedReport.bypassResets), []);
 });
 
 test('glass.ring.accent and its solo subgroup heading show only under the familiar ring source', () => {

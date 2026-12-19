@@ -106,10 +106,36 @@ end)()
   clickFirst(function(p) return tostring(p.tooltip):find("^Neutralize") ~= nil end, "a neutralize")
   onKey("j", true); onKey("j", true)
   retainedMatchesFresh("focus moving")
+  byKey(host.rendered, "backdrop:light")[1].props.onClick()
+  retainedMatchesFresh("bypass set via light")
+  byKey(host.rendered, "backdrop:bypass-reset")[1].props.onClick()
+  retainedMatchesFresh("bypass unset via compact reset")
   for _, button in ipairs(collect(host.rendered, "button")) do
     if button.props.tooltip == "Hide details" then button.props.onClick(); break end
   end
   retainedMatchesFresh("a collapsed card")
+
+  -- A gate that hides or reveals a card's only detail toggles expandability
+  -- without changing the device digest or bypass/mix signatures.
+  local soloDetail = layeredModel()
+  soloDetail.params[#soloDetail.params + 1] = {
+    key = "glass.tintSource", value = "noctalia", default = "noctalia", layer = "default", fallback = "noctalia",
+    held = {}, neutral = "manual", effectiveDrag = "release", values = { "familiar", "noctalia", "manual" },
+    ui = { control = "select", group = "Glass", order = 15, label = "Tint source" },
+  }
+  soloDetail.params[#soloDetail.params + 1] = {
+    key = "glass.tintAccentMix", value = 0.3, default = 0.1, layer = "default", fallback = 0.1,
+    held = {}, neutral = 0, effectiveDrag = "release", range = { 0, 1 },
+    ui = { control = "slider", group = "Focus", order = 244, step = 0.01, label = "Palette accent mix",
+      when = { param = "glass.tintSource", ["in"] = { "noctalia" }, otherwise = "hidden" } },
+  }
+  soloDetail.rack.devices[1].shared = { "glass.tintAccentMix" }
+  renderModel(soloDetail)
+  retainedMatchesFresh("card with single visible gated detail")
+  collect(cellFor(host.rendered, "glass.tintSource"), "select")[1].props.onChange(2)
+  retainedMatchesFresh("gate hides card's only detail")
+  collect(cellFor(host.rendered, "glass.tintSource"), "select")[1].props.onChange(1)
+  retainedMatchesFresh("gate reveals card's only detail")
 
   -- A color write, through the host's picker.
   host.model = gatedRing("manual", nil)
@@ -183,7 +209,7 @@ end)()
 
   -- Retention reach: an unchanged render builds nothing; a drag builds only its
   -- path; a parent's rebuild keeps every sibling it reused.
-  renderModel(layeredModel())
+  renderModel(tintRack("noctalia"))
   expandAll()
   local memo = retainedMemo()
   memo.trace = {}
@@ -199,7 +225,8 @@ end)()
   memo.trace = {}
   onKey("F1", true); onKey("F1", true)
   equal(memo.trace, {}, "the render after the drag reuses every sibling the card kept")
-  equal(memo.entries["r:glass.bypass.backdrop"] ~= nil, true, "the bypass row inside the card is still cached")
+  equal(memo.entries["r:glass.tintSource"] ~= nil, true, "the detail row inside the card is still cached")
+  equal(memo.entries["r:glass.bypass.backdrop"], nil, "no bypass row is cached inside the card")
   memo.trace = nil
   unfocused.props.onDragEnd()
 

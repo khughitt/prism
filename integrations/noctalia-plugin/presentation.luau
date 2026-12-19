@@ -452,7 +452,7 @@ function M.rackState(rack)
   end
 end
 
--- Bypass first: it is the first row of the expanded card.
+-- Every parameter the card owns: bypass, mix pair, details, and shared controls.
 function M.cardParams(card)
   local list = { card.bypass, card.mix.focused, card.mix.unfocused }
   for _, row in ipairs(card.rows) do

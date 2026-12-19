@@ -25,7 +25,7 @@ local function newHost()
   }
   local model = {active = {}, profiles = {"new"}, layers = {"default", "base", "profile", "wallpaper", "state", "scratch"},
     rack = {group = "Focus", devices = {
-      {device = "noise", label = "Noise", family = "transmission", mix = "Noise", rows = {}, shared = {}, bypass = "glass.bypass.noise", interactions = {}},
+      {device = "noise", label = "Noise", family = "transmission", mix = "Noise", rows = {}, shared = {"glass.noiseType"}, bypass = "glass.bypass.noise", interactions = {}},
     }}, params = {
     {
       key = "glass.enabled", value = true, default = true, layer = "default", fallback = true,
@@ -57,11 +57,17 @@ local function newHost()
       effectiveDrag = "release", description = "",
       ui = {control = "toggle", group = "Focus", order = 470, label = "Bypass noise"},
     },
+    {
+      key = "glass.noiseType", value = "fine", default = "fine", layer = "default", fallback = "fine",
+      effectiveDrag = "release", description = "", values = {"white", "fine"},
+      ui = {control = "select", group = "Focus", order = 275, label = "Noise type"},
+    },
   }}
 
   for _, param in ipairs(model.params) do
     param.held = param.layer == "default" and {} or {param.layer}
     if param.key == "glass.focusSplit" then param.neutralize = false
+    elseif param.ui.control == "select" then param.neutral = param.values[1]
     elseif param.ui.control == "toggle" then param.neutral = false
     else param.neutral = 0 end
   end

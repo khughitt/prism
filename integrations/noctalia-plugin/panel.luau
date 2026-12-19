@@ -76,9 +76,22 @@ function retainedMemo()
   return memo
 end
 
-local function gateOf(param) return gates[param.key] or "control" end
+local function gateOf(param, gateMap) return (gateMap or gates)[param.key] or "control" end
 -- A read-only color is drawn beside its select, never as a row of its own.
-local function rowHidden(param) return gateOf(param) ~= "control" end
+local function rowHidden(param, gateMap) return gateOf(param, gateMap) ~= "control" end
+
+-- A card expands only while it has at least one visible detail row or shared
+-- control; empty cards and cards whose details are all gated out carry no
+-- chevron or expanded state.
+local function hasDetails(card, gateMap)
+  for _, row in ipairs(card.rows) do
+    if not rowHidden(row.focused, gateMap) then return true end
+  end
+  for _, param in ipairs(card.shared) do
+    if not rowHidden(param, gateMap) then return true end
+  end
+  return false
+end
 
 -- Handlers name what they act on by key and look it up when they run: a
 -- retained subtree can outlive the model its closures were built against. A
@@ -125,7 +138,6 @@ local function noteCardFocus(card)
   noteFocus(card.mix.unfocused)
   noteFocus(card.mix.focused)
   if state.expanded[card.device] ~= true then return end
-  noteFocus(card.bypass)
   for _, row in ipairs(card.rows) do
     if not rowHidden(row.focused) then
       noteFocus(row.unfocused)
@@ -668,7 +680,7 @@ local function nativeControl(param, available)
 end
 
 -- Only buttons expose native tooltips, and their hit area needs a handler.
--- Card titles toggle details; ordinary parameter names only expose hover help.
+-- Expandable card titles toggle details; other names only expose hover help.
 local function nameButton(text, param, onClick)
   return ui.button({
     key = param.key .. ":name", text = text,
@@ -842,7 +854,8 @@ local lightWidth = 20
 -- its own bypass is set, hollow in the family color while the device it
 -- requires is bypassed. A glyph in a clickable row, because a toggle carries
 -- no tooltip and a button no color at the API this plugin declares. The click
--- is a plain set when available: the bypass row inside the card carries the reset.
+-- is a plain set when available; an edited bypass shows a compact restore
+-- button beside the light to issue unset without expanding the card.
 local function lightRow(card)
   local device = card.device
   local available = card.bypass.effectiveDrag ~= nil
@@ -853,7 +866,7 @@ local function lightRow(card)
     opacity = available and 1.0 or dimOpacity,
     onClick = available and function()
       local now = state.structure.cardById[device]
-      if now == nil then return end
+      if now == nil or now.bypass.effectiveDrag == nil then return end
       writeParam(now.bypass.key, not (now.bypass.value == true))
     end or nil,
   }, {
@@ -861,44 +874,69 @@ local function lightRow(card)
   })
 end
 
+-- Shown beside the light only while scratch holds an edit for this bypass.
+local function bypassResetButton(card)
+  local key = card.bypass.key
+  local available = card.bypass.effectiveDrag ~= nil
+  return ui.button({
+    key = card.device .. ":bypass-reset",
+    glyph = "restore",
+    variant = "ghost",
+    controlSize = "sm",
+    opacity = 1.0,
+    tooltip = "Revert bypass edit",
+    enabled = available,
+    onClick = function()
+      local now = current(key)
+      if now ~= nil and now.edited and now.effectiveDrag ~= nil then unsetParam(key) end
+    end,
+  })
+end
+
 -- The card's head spans the same fixed width as every other head cell, so the
--- mix cells line up under the matrix header: light, chevron, name.
-local function cardHead(card, expanded)
+-- mix cells line up under the matrix header: light, optional bypass reset,
+-- optional chevron, name.
+local function cardHead(card, expandable, expanded)
   local mix = card.mix
   local device = card.device
-  local function toggleExpanded()
+  local toggleExpanded = expandable and function()
+    local now = state.structure.cardById[device]
+    if now == nil or not hasDetails(now, Presentation.gates(state.model.params)) then return end
     state.expanded[device] = not (state.expanded[device] == true)
     render()
-  end
-  return ui.row({width = headColumnWidth, gap = 6, align = "center", opacity = 1.0}, {
-    lightRow(card),
-    ui.button({
+  end or nil
+  local children = { lightRow(card) }
+  if card.bypass.edited then children[#children + 1] = bypassResetButton(card) end
+  if expandable then
+    children[#children + 1] = ui.button({
+      key = device .. ":chevron",
       glyph = expanded and "chevron-down" or "chevron-right",
       variant = "ghost",
       controlSize = "sm",
       tooltip = expanded and "Hide details" or "Show details",
       onClick = toggleExpanded,
-    }),
-    nameButton(card.label, mix.focused, toggleExpanded),
-  })
+    })
+  end
+  children[#children + 1] = nameButton(card.label, mix.focused, toggleExpanded)
+  return ui.row({width = headColumnWidth, gap = 6, align = "center", opacity = 1.0}, children)
 end
 
 local function deviceDigest(card)
   return state.structure.digest["device:" .. card.device]
 end
 
-local function cardHeadSignature(card, expanded)
+local function cardHeadSignature(card, expandable, expanded)
   return table.concat({
-    deviceDigest(card), sig(expanded), sig(card.bypassed), sig(card.silenced),
+    deviceDigest(card), sig(expandable), sig(expanded), sig(card.bypassed), sig(card.silenced),
     cellSignature(card.bypass), cellSignature(card.mix.unfocused), cellSignature(card.mix.focused),
   }, "\2")
 end
 
--- The light, chevron and name, and the mix cells beside them.
-local function retainedCardHead(card, expanded)
-  return Retain.get(memo, "h:" .. card.device, cardHeadSignature(card, expanded), function()
+-- The light, optional bypass reset and chevron, name, and mix cells beside them.
+local function retainedCardHead(card, expandable, expanded)
+  return Retain.get(memo, "h:" .. card.device, cardHeadSignature(card, expandable, expanded), function()
     return ui.row({gap = 8, align = "center"}, {
-      cardHead(card, expanded),
+      cardHead(card, expandable, expanded),
       retainedCell(card.mix.unfocused, 1),
       ui.separator({orientation = "vertical", spacing = 4}),
       retainedCell(card.mix.focused, 1),
@@ -908,8 +946,8 @@ end
 
 -- A card prints the labels of the devices that flatten it, so their digests
 -- belong to its signature; the "|" part keeps that list apart from the rows.
-local function cardSignature(card, expanded)
-  local parts = { cardHeadSignature(card, expanded) }
+local function cardSignature(card, expandable, expanded)
+  local parts = { cardHeadSignature(card, expandable, expanded) }
   for _, entry in ipairs(card.attenuatedBy) do parts[#parts + 1] = deviceDigest(entry.card) end
   parts[#parts + 1] = "|"
   if expanded then
@@ -921,10 +959,9 @@ local function cardSignature(card, expanded)
   return table.concat(parts, "\3")
 end
 
-local function deviceCard(card)
-  local expanded = state.expanded[card.device] == true
+local function deviceCard(card, expandable, expanded)
   local mix = card.mix
-  local children = { retainedCardHead(card, expanded) }
+  local children = { retainedCardHead(card, expandable, expanded) }
   local hint = rowHint({card.bypass, mix.focused, mix.unfocused})
   if hint then children[#children + 1] = ui.row({gap = 8, align = "center", justify = "end"}, {hint}) end
   for _, entry in ipairs(card.attenuatedBy) do
@@ -936,7 +973,6 @@ local function deviceCard(card)
     })
   end
   if expanded then
-    children[#children + 1] = retainedSingleRow(card.bypass, detailIndent)
     for _, row in ipairs(card.rows) do
       if not rowHidden(row.focused) then children[#children + 1] = retainedMatrixRow(row, detailIndent) end
     end
@@ -952,9 +988,10 @@ local function deviceCard(card)
 end
 
 local function retainedCard(card)
-  local expanded = state.expanded[card.device] == true
-  return Retain.get(memo, "d:" .. card.device, cardSignature(card, expanded),
-    function() return deviceCard(card) end)
+  local expandable = hasDetails(card)
+  local expanded = expandable and state.expanded[card.device] == true
+  return Retain.get(memo, "d:" .. card.device, cardSignature(card, expandable, expanded),
+    function() return deviceCard(card, expandable, expanded) end)
 end
 
 local function resetModeButton(spec)
