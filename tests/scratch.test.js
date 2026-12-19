@@ -6,7 +6,7 @@ import path from 'node:path';
 
 process.env.PRISM_STATE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-state-'));
 const { readScratch, writeScratch } = await import('../src/scratch.js');
-const { scratchPath, activePath } = await import('../src/paths.js');
+const { activePath } = await import('../src/paths.js');
 
 beforeEach(() => {
   fs.rmSync(process.env.PRISM_STATE_DIR, { recursive: true, force: true });
@@ -26,7 +26,7 @@ test('scratch round-trips inside active.json and clearing retains active slots',
   writeScratch({});
   assert.deepEqual(readScratch(), {});
   assert.deepEqual(readActive(), { profile: 'Aurora' });
-  assert.equal(fs.existsSync(scratchPath()), false);
+  assert.equal(Object.hasOwn(JSON.parse(fs.readFileSync(activePath(), 'utf8')), '_scratch'), false);
   assert.equal(fs.existsSync(activePath()), true);
 });
 

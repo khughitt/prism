@@ -97,7 +97,6 @@ test('enum baselines cover every enum row', async () => {
   const id = wallpaperId(canonicalWallpaperPath(wallpaper));
   const baselines = [ // in order: an edit before commit, commit before show/activate/rename/delete
     [['reset'], 'mode', ['reset', 'neutral']],
-    [['migrate'], 'target', ['migrate', 'pairs']],
     [['commit'], 'destination', ['set', 'glass.ior', '1.4'], ['commit', 'profile', 'dusk']],
     [['context', 'show'], 'kind', ['context', 'show', 'profile', 'dusk']],
     [['context', 'activate'], 'kind', ['context', 'activate', 'profile', 'dusk']],

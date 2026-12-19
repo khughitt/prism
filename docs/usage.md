@@ -25,7 +25,7 @@ completion output is plain text. Other JSON results normally use one stdout obje
 operation errors use `{error: {kind, detail}}` on stderr with no stdout. Usage
 errors are plain-text stderr even under `--json`. `doctor` and `requirements`
 instead report findings on stdout (`ok: false`) with exit 1; parse that report even
-when the command fails. Successful `migrate pairs --json` is silent. Pretty
+when the command fails. Pretty
 diagnostics retain the sink/validation message.
 Use `PRISM_COMPLETE=zsh prism` or `PRISM_COMPLETE=bash prism` to generate completion.
 
@@ -41,7 +41,7 @@ Use `PRISM_COMPLETE=zsh prism` or `PRISM_COMPLETE=bash prism` to generate comple
 | `apply [<sink>…]` | Recompute/apply all sinks or named sinks. |
 | `requirements` | Report required commands/probes (`ok`, `unmet` in JSON); findings exit 1 on stdout. |
 | `doctor` | Diagnose store, bus, generated files and sink status (`ok`, `problems`); findings exit 1 on stdout. |
-| `migrate [pairs]` | Explicit parameter replacement or old pair-layout conversion. |
+| `migrate` | Explicit parameter replacement. |
 | `context list` | Discover profiles/pairs and active slots. |
 | `context show <profile|wallpaper> <name-or-id> [--look <token>]` | Inspect saved content; wallpaper look can be inactive. |
 | `context activate <profile|wallpaper> <name-or-id>` | Explicitly select a saved context. |
@@ -130,23 +130,10 @@ Raise Refraction above 1 before judging roughness blur/directional blur; see the
 
 ## Migration and rollback
 
-Run `prism migrate pairs` for stores with old standalone wallpaper files, retired
-pinned state or standalone scratch. It copies old wallpaper adjustments into
-Default and existing profiles, moves scratch into runtime, and removes old sources
-only after all destinations are written. No sink runs or pending value is committed.
-Identical existing copies are accepted; conflicting edits are refused. Retry from
-current files after interruption. New profiles do not inherit migrated pairs.
-
-Keep the first complete immutable attempt backup. Restore config-relative originals
-into config and the backup's state-directory originals into state; remove new
-outputs identified by `$backup/originally-absent.txt` config/state prefixes. Later attempt backups cover
-later write prefixes and do not replace that first backup. Never copy the whole
-backup directory into config. The absence list is for manual rollback, not an input
-the migration reads.
-
-Plain `prism migrate` replaces retired parameter keys across Default, every look
-and pair and runtime scratch. Each changed physical file is backed up before
-replacement. Equivalent old values carry over; other retired values take the new
-default; an existing replacement key wins. Run `prism apply` afterwards. Restore
-originals to their respective config/state locations to undo it. Doctor/discovery
-remain read-only diagnostics when old sources block ordinary commands.
+`prism migrate` replaces retired parameter keys across Default, every look and
+pair, and runtime scratch. Each changed physical file is backed up under
+`state/migrations/` before replacement. Equivalent old values carry over; other
+retired values take the new default; an existing replacement key wins. Run
+`prism apply` afterwards. Restore config-relative originals into config and
+`state/active.json` back into state to undo it; never copy the whole backup
+directory into config.

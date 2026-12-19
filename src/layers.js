@@ -1,4 +1,3 @@
-import { assertPairLayout } from './migrate.js';
 import { readValues } from './values.js';
 import { LAYER_ORDER, listContexts, readActive, readLook } from './contexts.js';
 import { readScratch } from './scratch.js';
@@ -41,7 +40,6 @@ export function withScratch(layers, scratch) {
 }
 
 export function loadStore(defs) {
-  assertPairLayout();
   const base = readValues();
   const active = readActive();
   // Listed in the same locked read as the active slots: a list read separately

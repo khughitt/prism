@@ -13,7 +13,6 @@ import { readScratch } from '../scratch.js';
 import { checkLayer, resolveLayered, writeResolved } from '../resolve.js';
 import { fanOut } from '../fanout.js';
 import { carryScratch } from '../carry.js';
-import { assertPairLayout, pairLayoutSources } from '../migrate.js';
 import { expectedArgs } from './table.js';
 import { load } from './load.js';
 import { report, UNCHANGED } from './outcome.js';
@@ -61,7 +60,6 @@ async function changeSlots({ defs, manifests, runner }, mutate,
   { commit = () => false, intent = 'wallpaper', without = null, slotBeforeCommit = false, expected = null } = {}) {
   let outcome = null;
   await withLock(lockPath(), async () => {
-    assertPairLayout();
     const { active, scratch } = readRuntime();
     assertExpectedSlots(active, expected);
     const baseLook = readLook(null);
@@ -121,21 +119,6 @@ async function changeSlots({ defs, manifests, runner }, mutate,
   return { changedKeys: outcome.changedKeys, result: await fanOut({ manifests, resolved: outcome.resolved, changedKeys: outcome.changedKeys, runner }) };
 }
 
-// The old-layout warnings precede whatever a read-only verb does, a failure included:
-// the old sources are usually what the failure is about. The lock body returns them
-// with its value, or carries them on the error it throws.
-async function underLockWithLayout(work) {
-  return withLock(lockPath(), async () => {
-    const layoutSources = [...pairLayoutSources()];
-    try { return { layoutSources, ...(await work()) }; }
-    catch (error) { error.layoutSources = layoutSources; throw error; }
-  });
-}
-
-function warnLayout(sources, write) {
-  for (const source of sources ?? []) write(`old pair layout: ${source} — run 'prism migrate pairs'`);
-}
-
 function requireOnScreen(active, id) {
   if (active.wallpaper === undefined) throw new Error('no active wallpaper');
   if (active.wallpaper.id !== id) throw new Error(`wallpaper ${id} is not on screen`);
@@ -147,9 +130,7 @@ function requireOnScreen(active, id) {
 async function runContext(sub, rest, { defs, manifests, emit, eprint, json, runner }) {
   switch (sub) {
     case 'list': {
-      let listing;
-      try {
-        listing = await underLockWithLayout(async () => {
+      const listing = await withLock(lockPath(), async () => {
         const listed = listContexts();
         const active = readActive();
         const pairs = [];
@@ -174,15 +155,10 @@ async function runContext(sub, rest, { defs, manifests, emit, eprint, json, runn
           pairs, errors,
           scratch: readScratch(),
         };
-        });
-      } catch (error) {
-        if (!json) warnLayout(error.layoutSources, (text) => eprint(`! ${text}\n`));
-        throw error;
-      }
-      const { active, all, inspected, pairs, errors, scratch, layoutSources } = listing;
+      });
+      const { active, all, inspected, pairs, errors, scratch } = listing;
       const lines = [];
       const contexts = [];
-      for (const source of layoutSources) lines.push(`! old pair layout: ${source} — run 'prism migrate pairs'\n`);
       for (const name of all.profile) {
         const entry = inspected[name];
         if (entry === null) continue;
@@ -213,7 +189,6 @@ async function runContext(sub, rest, { defs, manifests, emit, eprint, json, runn
         contexts,
         pairs: listedPairs,
         errors: errors.map((error) => ({ look: error.look, detail: error.message })),
-        oldPairLayout: layoutSources,
         scratch: { edits },
       }, lines.join(''));
       return null;
@@ -229,24 +204,15 @@ async function runContext(sub, rest, { defs, manifests, emit, eprint, json, runn
         if (kind !== 'wallpaper') throw usage('show wallpaper <id> [--look <look-token>]');
         look = parseLookToken(rest[3]);
       }
-      let shown;
-      try {
-        shown = await underLockWithLayout(async () => {
-          const selectedLook = lookFlag ? look : readActive().profile ?? null;
-          const entry = inspectContext(kind, name, selectedLook);
-          return { entry, profileDoc: kind === 'profile' && entry?.error === null ? readLook(name) : null };
-        });
-      } catch (error) {
-        if (!json) warnLayout(error.layoutSources, (text) => eprint(`prism: ${text}\n`));
-        throw error;
-      }
-      const { entry, profileDoc, layoutSources } = shown;
-      const warnings = layoutSources.map((source) => ({ kind: 'prism', detail: `old pair layout: ${source} — run 'prism migrate pairs'` }));
-      if (!json) for (const warning of warnings) eprint(`prism: ${warning.detail}\n`);
+      const { entry, profileDoc } = await withLock(lockPath(), async () => {
+        const selectedLook = lookFlag ? look : readActive().profile ?? null;
+        const entry = inspectContext(kind, name, selectedLook);
+        return { entry, profileDoc: kind === 'profile' && entry?.error === null ? readLook(name) : null };
+      });
       if (entry === null) throw new Error(`${kind} ${name}: no such context`);
       if (entry.error !== null) {
         const detail = `${kind} ${name}: ${entry.error} — run 'prism doctor'`;
-        emit({ kind, name, text: entry.text, warnings: [...warnings, { kind: 'prism', detail }] }, entry.text);
+        emit({ kind, name, text: entry.text, warnings: [{ kind: 'prism', detail }] }, entry.text);
         if (!json) eprint(`prism: ${detail}\n`);
         return null;
       }
@@ -255,8 +221,8 @@ async function runContext(sub, rest, { defs, manifests, emit, eprint, json, runn
         { ...profileDoc.values, ...(Object.keys(profileDoc.wallpapers).length ? { _wallpapers: Object.fromEntries(
           Object.entries(profileDoc.wallpapers).map(([id, pair]) => [id, { _source: pair.source, ...pair.values }])) } : {}) };
       emit(kind === 'wallpaper'
-        ? { kind, name, source: context.source, values: context.values, warnings }
-        : { kind, name, values: profileDoc.values, wallpapers: profileDoc.wallpapers, warnings }, stringify(doc));
+        ? { kind, name, source: context.source, values: context.values, warnings: [] }
+        : { kind, name, values: profileDoc.values, wallpapers: profileDoc.wallpapers, warnings: [] }, stringify(doc));
       return null;
     }
 
@@ -339,7 +305,6 @@ async function runContext(sub, rest, { defs, manifests, emit, eprint, json, runn
       assertName(to);
       if (kind !== 'profile') throw new Error('rename is for profiles; a wallpaper is named by its path');
       await withLock(lockPath(), async () => {
-        assertPairLayout();
         const active = readActive();
         assertExpectedSlots(active, expected);
         if (active.profile !== from && active.profile !== to) {

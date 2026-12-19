@@ -9,7 +9,7 @@ import { withLock } from '../lock.js';
 import { loadStore } from '../layers.js';
 import { listContexts, readLook, readActive, lookPath } from '../contexts.js';
 import { readScratch } from '../scratch.js';
-import { replacements, pairLayoutSources } from '../migrate.js';
+import { replacements } from '../migrate.js';
 import { generatedPath, lockPath, resolvedPath, sinkStatusPath } from '../paths.js';
 import { load } from './load.js';
 
@@ -54,10 +54,6 @@ export async function doctor(_inv, { emit }) {
   const { params, blocked } = await withLock(lockPath(), async () => {
     let contextProblems = 0;
     const replaced = replacements(defs);
-    for (const source of pairLayoutSources()) {
-      problems.push(`old pair layout: ${source} — run 'prism migrate pairs'`);
-      contextProblems++;
-    }
     let active = {};
     let scratch = {};
     try { active = readActive(); scratch = readScratch(); }

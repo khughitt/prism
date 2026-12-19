@@ -1,16 +1,11 @@
-// The migrate command: rewrites the store to the current definitions, or its pairs to
-// the current layout.
+// The migrate command: rewrites the store to the current definitions.
 import { withLock } from '../lock.js';
-import { planMigration, writeBackup, writeMigrated, runPairMigration } from '../migrate.js';
+import { planMigration, writeBackup, writeMigrated } from '../migrate.js';
 import { configDir, lockPath } from '../paths.js';
 import { load } from './load.js';
 
-export async function migrate({ positionals }, { print, json, emit }) {
+export async function migrate(_inv, { print, json, emit }) {
   const { defs } = load();
-  if (positionals[0] === 'pairs') {
-    await withLock(lockPath(), async () => runPairMigration(defs, { print: (text) => { if (!json) print(text); } }));
-    return 0;
-  }
   // Pretty mode streams: the backup line lands before any write, then each file as
   // it is rewritten, so a failure part-way leaves what landed on the screen. Under
   // --json the one object is emitted after the lock, and a failure names the
