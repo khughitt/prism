@@ -7,7 +7,7 @@ import path from 'node:path';
 process.env.PRISM_CONFIG_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-pairs-'));
 process.env.PRISM_STATE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-pairs-state-'));
 
-const { lookPath, readLook, writeLook, readPair, listPairs } = await import('../src/contexts.js');
+const { lookPath, readLook, writeLook, readPair } = await import('../src/contexts.js');
 const { valuesPath } = await import('../src/paths.js');
 
 beforeEach(() => {
@@ -29,10 +29,6 @@ test('Default and named Default keep independent pair values', () => {
   assert.deepEqual(readPair('Default', 'w1'), { source: '/w', values: { 'glass.roughness': 0.2 } });
   assert.equal(readPair('Default', 'missing'), null);
   assert.throws(() => readPair('Missing', 'w1'), /Missing.*no such look/);
-  assert.deepEqual(listPairs(), [
-    { look: null, id: 'w1', source: '/w', values: { 'glass.roughness': 0.1 } },
-    { look: 'Default', id: 'w1', source: '/w', values: { 'glass.roughness': 0.2 } },
-  ]);
 });
 
 test('flat profile YAML and explicitly supplied pairs survive round trips', () => {

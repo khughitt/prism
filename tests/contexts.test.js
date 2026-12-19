@@ -124,11 +124,9 @@ test('retired pinned is refused on read without repairing the runtime document',
   assert.equal(fs.readFileSync(activePath(), 'utf8'), text);
 });
 
-test('retired pinned repair validates the active profile before writing', () => {
+test('retired pinned refusal validates the active profile before checking wallpaper fields', () => {
   const original = JSON.stringify({ wallpaper: { id: 'abc12345', path: '/w', pinned: false }, profile: 'bad name' });
   fs.writeFileSync(activePath(), original);
-  let warned = '';
-  assert.throws(() => contexts.readActive({ warn: (text) => { warned += text; } }), /invalid context name/);
-  assert.equal(warned, '');
+  assert.throws(() => contexts.readActive(), /invalid context name/);
   assert.equal(fs.readFileSync(activePath(), 'utf8'), original);
 });

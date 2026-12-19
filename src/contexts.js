@@ -12,8 +12,6 @@ import { readJson, writeJsonAtomic } from './store.js';
 // them and scratch above; the look is base then profile, and the deltas ride
 // on top of the look; see docs/store.md for records and transitions.
 export const LAYER_ORDER = ['profile', 'wallpaper', 'state'];
-// The kinds that are sparse, hook-activated deltas over the look.
-export const DELTA_KINDS = ['wallpaper', 'state'];
 // Kinds a verb may name. `state` is reserved until its activation sources are designed.
 export const VERB_KINDS = ['profile', 'wallpaper'];
 
@@ -193,17 +191,6 @@ export function readPair(look, id) {
   const document = readLook(look);
   if (document === null) throw new Error(`profile ${look}: no such look`);
   return Object.hasOwn(document.wallpapers, id) ? document.wallpapers[id] : null;
-}
-
-export function listPairs() {
-  const out = [];
-  for (const look of [null, ...listContexts().profile]) {
-    const document = readLook(look);
-    for (const [id, pair] of Object.entries(document.wallpapers)) {
-      out.push({ look, id, source: pair.source, values: pair.values });
-    }
-  }
-  return out;
 }
 
 export function validateRuntimeRecord(record) {

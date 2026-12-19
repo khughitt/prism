@@ -1434,7 +1434,6 @@ local confirmActions = {
 local function confirmRow()
   local confirm = state.confirm
   local action = confirmActions[confirm.kind]
-  local params = Presentation.visibleParams(state.model)
   return ui.row({gap = 8, align = "center"}, {
     ui.spacer({width = labelColumnWidth, flexGrow = 0}),
     ui.label({text = string.format(action.question, confirm.name), flexGrow = 1, maxLines = 1}),

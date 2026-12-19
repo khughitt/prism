@@ -12,14 +12,7 @@ const pluginDir = new URL('../../../integrations/noctalia-plugin/', import.meta.
 const encoderPath = fileURLToPath(new URL('./test_encode.lua', import.meta.url));
 
 test('v5 manifest declares the Prism widget and panel only', async () => {
-  const parsed = spawnSync('python3', [
-    '-c',
-    'import json, sys, tomllib; print(json.dumps(tomllib.load(open(sys.argv[1], "rb"))))',
-    fileURLToPath(new URL('plugin.toml', pluginDir)),
-  ], { encoding: 'utf8' });
-
-  assert.equal(parsed.status, 0, parsed.stderr);
-  const manifest = JSON.parse(parsed.stdout);
+  const manifest = tomlToJson(fileURLToPath(new URL('plugin.toml', pluginDir)));
   assert.equal(manifest.id, 'khughitt/prism');
   assert.equal(manifest.plugin_api, 22);
   assert.ok(manifest.plugin_api <= 23);
@@ -571,17 +564,7 @@ test('the panel captures exactly the prism rows of tools/keys.toml', () => {
 // encode are single C calls, so their stand-ins run unhooked.
 const costHarness = String.raw`
 local pluginDir, model = arg[1], MODEL
-
-local function canonical(value)
-  if type(value) == "number" then return string.format("%.17g", value) end
-  if type(value) ~= "table" then return type(value) == "string" and string.format("%q", value) or tostring(value) end
-  local keys = {}
-  for key in pairs(value) do keys[#keys + 1] = key end
-  table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
-  local parts = {}
-  for _, key in ipairs(keys) do parts[#parts + 1] = tostring(key) .. "=" .. canonical(value[key]) end
-  return "{" .. table.concat(parts, ",") .. "}"
-end
+local canonical = dofile(arg[2])
 local function copyOf(value)
   if type(value) ~= "table" then return value end
   local copied = {}
