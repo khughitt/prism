@@ -38,7 +38,8 @@ esac`,
 esac`,
   'new-niri': `case "$1" in
   --version) echo "niri ${NEW}" ;;
-  validate) ! grep -q '^not-a-niri-node' "$(dirname "$3")/prism.kdl" || exit 1
+  validate) [ "$(head -c 2 "$3")" != '/*' ] || exit 0 # the include is commented out
+            ! grep -q '^not-a-niri-node' "$(dirname "$3")/prism.kdl" || exit 1
             cat "$(dirname "$3")/prism.kdl" >> "$ROOT/$HOST/validated"
             [ ! -e "$ROOT/$HOST/refuses" ] || { echo "refused" >&2; exit 1; } ;;
 esac`,
@@ -467,6 +468,17 @@ test('a host resumed after the merge still has to include what gets published', 
   run.answer('retry');
   await run.ends();
   assert.equal(git(main, 'rev-parse', 'main'), head);
+
+  // The path is right, but the include is inside a comment, so niri never reads it.
+  write(lead.dir('keep', 'switch.json'), JSON.stringify({ ...state, phase: 'landed', finished: false }));
+  const config = lead.dir('xdg', 'niri', 'config.kdl'), include = lead.read('xdg', 'niri', 'config.kdl');
+  write(config, `/*\n${include}*/\n`);
+  const commented = lead.start('resume');
+  await commented.asks(/niri does not read the include of prism\.kdl[^]*That step failed/);
+  assert.equal(lead.held(), true);
+  write(config, include);
+  commented.answer('retry');
+  await commented.ends();
 });
 
 test('the include niri reads has to be the file that gets published, however it is written', async (t) => {

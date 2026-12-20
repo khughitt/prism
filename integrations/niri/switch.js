@@ -236,7 +236,12 @@ async function forward(run) {
     await land(run);
     reach('landed');
   } else {
-    await run.attempt(checkDestination);
+    // The earlier steps proved that niri reads the include; the config may have
+    // changed since.
+    await run.attempt(() => {
+      checkDestination();
+      validateComposed({ niri: state.niri, configDir: niriConfigDir(), fragment: fs.readFileSync(generatedPath('prism.kdl'), 'utf8') });
+    });
   }
   await run.settle();
   return state.build;
