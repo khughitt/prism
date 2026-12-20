@@ -21,8 +21,6 @@ export const statusLockPath = () => path.join(stateDir(), 'status.lock');
 export const sinkLockPath = (sink) => path.join(stateDir(), 'sinks', `${sink}.lock`);
 export const lockPath = () => path.join(stateDir(), 'store.lock');
 export const activePath = () => path.join(stateDir(), 'active.json');
-// Retired standalone scratch; only the explicit layout migration reads it.
-export const scratchPath = () => path.join(stateDir(), 'scratch.yaml');
 export const contextsDir = () => path.join(configDir(), 'contexts');
 export const generatedPath = (name) => path.join(stateDir(), 'generated', name);
 // One report per sink of the values it resolved from outside the store and

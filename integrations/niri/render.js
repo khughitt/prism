@@ -169,11 +169,7 @@ const OPTICS = [
 
 // What "off" means for each rack device lives in dry.yaml beside this file;
 // the rack loader reads the same file to derive which device requires which.
-export function loadDry() {
-  return readDry(fileURLToPath(new URL('./dry.yaml', import.meta.url)), 'dry.yaml');
-}
-
-export const DRY = loadDry();
+export const DRY = readDry(fileURLToPath(new URL('./dry.yaml', import.meta.url)), 'dry.yaml');
 
 const paletteTint = (surface, accent, mix) => mix === 0
   ? surface.toLowerCase()

@@ -28,7 +28,7 @@ process.env.PRISM_INTEGRATIONS_DIR = integ;
 const cli = await import('../src/cli.js');
 const { readValues } = await import('../src/values.js');
 const { readScratch, writeScratch } = await import('../src/scratch.js');
-const { lockPath, resolvedPath, valuesPath, generatedPath, scratchPath, activePath, stateDir } = await import('../src/paths.js');
+const { lockPath, resolvedPath, valuesPath, generatedPath, activePath, stateDir } = await import('../src/paths.js');
 const { writeActive, writeContext, contextPath, readContext } = await import('../src/contexts.js');
 const { VERB_KINDS } = await import('../src/contexts.js');
 const { MODES } = await import('../src/reset.js');
@@ -741,7 +741,7 @@ test('set normalizes: a value the fold beneath already shows is no edit', async 
   assert.deepEqual(readScratch(), { 'glass.ior': 1.5 });
   assert.equal(await cli.run(['set', 'glass.ior', '1.3'], { runner: () => {} }), 0);
   assert.deepEqual(readScratch(), {});
-  assert.equal(fs.existsSync(scratchPath()), false);
+  assert.equal(Object.hasOwn(JSON.parse(fs.readFileSync(activePath(), 'utf8')), '_scratch'), false);
   assert.equal(await cli.run(['set', 'glass.ior', '1.5'], { runner: () => {} }), 0);
   writeContext('wallpaper', 'w1', { source: '/w.png', values: { 'glass.ior': 1.4 } });
   assert.equal(await cli.run(['set', 'glass.ior', '1.5'], { runner: () => {} }), 0);
@@ -1114,9 +1114,11 @@ test('scratch-only migration failure names only its state restore destination', 
 });
 
 test('migrate takes no arguments and aborts whole on a context that does not parse', async () => {
-  const usage = await runCaptured(['migrate', 'now']);
-  assert.equal(usage.code, 2);
-  assert.match(usage.stderr, /target must be one of pairs, got "now"/);
+  for (const extra of ['now', 'pairs']) {
+    const usage = await runCaptured(['migrate', extra]);
+    assert.equal(usage.code, 2, extra);
+    assert.match(usage.stderr, new RegExp(`unexpected argument "${extra}"; usage: prism migrate`));
+  }
 
   fs.writeFileSync(valuesPath(), 'glass.ring.sweepMs: 9000\n');
   fs.mkdirSync(path.dirname(contextPath('profile', 'bad')), { recursive: true });
@@ -1126,6 +1128,28 @@ test('migrate takes no arguments and aborts whole on a context that does not par
   assert.match(failure.stderr, /look must be a mapping/);
   assert.equal(fs.readFileSync(valuesPath(), 'utf8'), 'glass.ring.sweepMs: 9000\n', 'base untouched');
   assert.equal(fs.existsSync(path.join(process.env.PRISM_STATE_DIR, 'migrations')), false, 'no backup made');
+});
+
+test('stray pre-pair-layout files are ignored while retired pinned in active.json stays refused', async () => {
+  fs.mkdirSync(path.join(process.env.PRISM_CONFIG_DIR, 'contexts', 'wallpaper'), { recursive: true });
+  fs.writeFileSync(path.join(process.env.PRISM_CONFIG_DIR, 'contexts', 'wallpaper', 'w1.yaml'), '_source: /w.jpg\nglass.ior: 1.5\n');
+  fs.writeFileSync(path.join(stateDir(), 'scratch.yaml'), 'glass.roughness: 0.3\n');
+  writeContext('profile', 'dusk', { source: null, values: {} });
+
+  assert.equal(await cli.run(['apply'], { runner: () => {} }), 0);
+  for (const argv of [['list'], ['describe'], ['doctor'], ['migrate'], ['set', 'glass.ior', '1.4'], ['unset', 'glass.ior'], ['context', 'rename', 'profile', 'dusk', 'dawn']]) {
+    let out = '';
+    const result = await runCaptured(argv, { runner: () => {}, print: (s) => { out += s; } });
+    assert.equal(result.code, 0, `${argv.join(' ')}: ${result.stderr || out}`);
+    assert.doesNotMatch(out + result.stderr, /old pair layout|migrate pairs/);
+  }
+
+  const pinned = JSON.stringify({ wallpaper: { id: 'abc12345', path: '/w.jpg', pinned: true } });
+  fs.writeFileSync(activePath(), pinned);
+  const refused = await runCaptured(['list'], { print: () => {} });
+  assert.equal(refused.code, 1);
+  assert.match(refused.stderr, /unknown field pinned/);
+  assert.equal(fs.readFileSync(activePath(), 'utf8'), pinned);
 });
 
 test('migrate reports the backup before a later physical-file write fails', async (t) => {

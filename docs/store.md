@@ -103,7 +103,6 @@ Sink and status locks separately serialize output and status publication.
 | Clear pair | Replace look without that pair, retain slots and scratch, then bus/apply. |
 | Delete active profile | Publish Default selection with scratch preserved; unlink profile; then bus/apply. |
 | Rename active profile | Hard-link complete file; repoint runtime; unlink old name. Preserve appearance and bus. |
-| Layout migration | Immutable backup and absence list; all look writes; runtime; then remove old sources. No sink applies. |
 
 Keeping in Default or the loaded profile removes committed keys from that look's
 active pair in the same file replacement. Default values equal to definition
@@ -122,8 +121,7 @@ Explicit profile selection carries no expected-slot guard.
 
 File replacement and write ordering cover process interruption, not power-loss
 durability. Before runtime publication, scratch covers an interrupted saved write;
-after it, apply repairs a stale bus. Retry profile/pair migration from current
-files: identical copies are accepted; conflicts are refused without overwriting.
+after it, apply repairs a stale bus.
 Retrying a completed selection is a new selection, not a transaction rollback.
 The store can be updated even when a sink fails; the CLI reports that failure and
 keeps its diagnostic. Repair the sink requirement/output and rerun apply.

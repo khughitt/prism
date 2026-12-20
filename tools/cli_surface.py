@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-# cli_surface 3: the conformance half of docs/specs/2026-09-20-cli-conventions-design.md.
+# cli_surface 5: automation-tier parsers retain explicit color options.
 """Build a CLI's parser surface and compare it with its rows in cli.toml.
 
-Vendored from ops as tools/cli_surface.py beside tools/cli.toml; never edited in a project.
+Vendored from https://github.com/khughitt/ops (bin/cli_surface.py); never edit the copy, see tools/README.md.
+Adopted as tools/cli_surface.py beside tools/cli.toml. Reference: ops docs/cli-conventions.md.
 A surface is a set of rows, each a tuple, so two surfaces compare as sets:
 
     ("command", path, summary)
@@ -15,7 +16,8 @@ tuple or (); `default` is a string or None, and for a flag it is "true" when the
 defaults on and None otherwise. Roles, verbs, output, protocol, and exception are
 table-only metadata and never compared.
 
---json, --pretty, --color, -h, and --help are implied on every command and never rows;
+--json, --pretty, -h, and --help are implied on every command and never rows;
+--color is implied for typed CLIs; argparse automation adapters pass tier="automation".
 -V and --version are implied at the root only, so a nested --version (mindful history)
 is an ordinary option row. The root `help` command is implied by the Help rule and
 never a row.
@@ -28,15 +30,16 @@ import pathlib
 import sys
 import tomllib
 
-VALUE_KINDS = {"none", "string", "int", "path", "ref", "when", "age", "enum"}
+VALUE_KINDS = {"none", "string", "int", "path", "ref", "when", "age", "time", "enum"}
 IMPLIED_EVERYWHERE = {"--json", "--pretty", "--color", "-h", "--help"}
 IMPLIED_AT_ROOT = {"-V", "--version"}
 
 
-def implied(names, path):
+def implied(names, path, tier="typed"):
     """True when an option with these names is implied by the CLI header at this path."""
     names = set(names)
-    return bool(names & IMPLIED_EVERYWHERE) or (not path and bool(names & IMPLIED_AT_ROOT))
+    everywhere = IMPLIED_EVERYWHERE if tier=="typed" else IMPLIED_EVERYWHERE-{"--color"}
+    return bool(names & everywhere) or (not path and bool(names & IMPLIED_AT_ROOT))
 
 
 def normalize_names(names):
@@ -85,10 +88,12 @@ def _argparse_kind(action):
     return "string"
 
 
-def argparse_rows(parser, path=(), summary=None):
+def argparse_rows(parser, path=(), summary=None, *, tier="typed"):
     """The live surface of an argparse parser tree. A subparser's help is its summary,
-    its own description when it has no help; a `type=` callable named ref, when, or
-    age declares that value kind; Path and int map. The parser is never modified."""
+    its own description when it has no help; a `type=` callable named ref, when,
+    age, or time declares that value kind; Path and int map. The parser is never modified."""
+    if tier not in ("typed","automation"):
+        raise ValueError(f"unknown CLI tier: {tier}")
     rows = set()
     if path:
         rows.add(("command", tuple(path), (summary or parser.description or "").rstrip(".")))
@@ -107,19 +112,19 @@ def argparse_rows(parser, path=(), summary=None):
                 seen.add(id(sub))
                 if not path and name == "help":
                     continue
-                rows |= argparse_rows(sub, path + (name,), helps.get(name) or sub.description)
+                rows |= argparse_rows(sub, path + (name,), helps.get(name) or sub.description,tier=tier)
             continue
         kind = _argparse_kind(action)
         values = tuple(action.choices) if action.choices is not None else ()
         if action.option_strings:
-            if implied(action.option_strings, path):
+            if implied(action.option_strings, path,tier):
                 continue
             default = None
             if kind == "none":
                 default = action.default is True
             elif action.default not in (None, argparse.SUPPRESS, [], ()):
                 default = str(action.default)
-            arity = "1.." if action.nargs in ("+", "*") else "1"
+            arity = "1.." if action.nargs in ("+", "*") else str(action.nargs) if type(action.nargs) is int and action.nargs >= 2 else "1"
             repeatable = isinstance(action, (argparse._AppendAction, argparse._ExtendAction))
             rows.add(_opt_row(path, action.option_strings, kind, values, default, arity, repeatable, action.required))
         else:
@@ -167,7 +172,8 @@ def click_rows(group, path=()):
             if implied(names, path) or set(names) & {"--help"}:
                 continue
             kind, values = ("none", ()) if param.is_flag else _click_kind(param)
-            rows.add(_opt_row(path, names, kind, values, _click_default(param, kind), "1", param.multiple, param.required))
+            arity = str(param.nargs) if type(param.nargs) is int and param.nargs >= 2 else "1"
+            rows.add(_opt_row(path, names, kind, values, _click_default(param, kind), arity, param.multiple, param.required))
         else:
             kind, values = _click_kind(param)
             rows.add(("arg", tuple(path), index, param.name.replace("_", "-"), kind, values, bool(param.required), param.nargs == -1))

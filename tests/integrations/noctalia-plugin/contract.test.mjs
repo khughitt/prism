@@ -12,14 +12,7 @@ const pluginDir = new URL('../../../integrations/noctalia-plugin/', import.meta.
 const encoderPath = fileURLToPath(new URL('./test_encode.lua', import.meta.url));
 
 test('v5 manifest declares the Prism widget and panel only', async () => {
-  const parsed = spawnSync('python3', [
-    '-c',
-    'import json, sys, tomllib; print(json.dumps(tomllib.load(open(sys.argv[1], "rb"))))',
-    fileURLToPath(new URL('plugin.toml', pluginDir)),
-  ], { encoding: 'utf8' });
-
-  assert.equal(parsed.status, 0, parsed.stderr);
-  const manifest = JSON.parse(parsed.stdout);
+  const manifest = tomlToJson(fileURLToPath(new URL('plugin.toml', pluginDir)));
   assert.equal(manifest.id, 'khughitt/prism');
   assert.equal(manifest.plugin_api, 22);
   assert.ok(manifest.plugin_api <= 23);
@@ -187,19 +180,39 @@ local function inspect(model)
   env.onFrameTick(16)
 
   -- Every card starts collapsed; the contract is that each control kind can
-  -- be drawn, so open them all before reading the rows.
+  -- be drawn, so open them all with the rack header control before reading.
+  local expandAll
   for _, node in ipairs(collect(rendered)) do
-    if node.kind == "button" and node.props.tooltip == "Show details" then node.props.onClick() end
+    if node.kind == "button" and node.props.key == "Focus:expand-all" then expandAll = node; break end
   end
+  assert(expandAll and expandAll.props.glyph == "chevrons-down", "rack header starts with chevrons-down")
+  expandAll.props.onClick()
+  local collapseAll
+  for _, node in ipairs(collect(rendered)) do
+    if node.kind == "button" and node.props.key == "Focus:expand-all" then collapseAll = node; break end
+  end
+  assert(collapseAll and collapseAll.props.glyph == "chevrons-up", "expand-all flips rack header to chevrons-up")
 
   -- render() puts the error label first and hides it when there is nothing to
   -- say, so its text is exactly what validateModel returned.
   local errorLabel = rendered.children[1]
-  local report = {error = errorLabel.props.visible and errorLabel.props.text or nil, cells = {}, labels = {}}
+  local report = {
+    error = errorLabel.props.visible and errorLabel.props.text or nil,
+    cells = {},
+    labels = {},
+    chevrons = {},
+    bypassResets = {},
+  }
   local byKey = {}
   for _, param in ipairs(model.params) do byKey[param.key] = true end
   for _, node in ipairs(collect(rendered)) do
     if node.kind == "label" and node.props.text then report.labels[node.props.text] = true end
+    if node.kind == "button" and (node.props.tooltip == "Show details" or node.props.tooltip == "Hide details") then
+      report.chevrons[node.props.key or "unknown"] = true
+    end
+    if node.kind == "button" and node.props.key and node.props.key:sub(-13) == ":bypass-reset" then
+      report.bypassResets[node.props.key] = true
+    end
     -- controlCell keys its row with the bare parameter key; the row column and
     -- the slider inside it both suffix theirs.
     if node.kind == "row" and byKey[node.props.key] then
@@ -281,7 +294,7 @@ test('real describe output satisfies the panel model validator', () => {
       const expected = controlNode[param.ui.control];
       assert.ok(expected, `describe emits control kind ${param.ui.control}, which the panel cannot draw`);
       emitted.add(param.ui.control);
-      // The title and section-header toggles render in headers, not in rows.
+      // The title, section-header, and rack bypass toggles render outside parameter rows.
       const cell = report.cells[param.key];
       if (!cell) continue;
       assert.equal(cell.kind, expected, `${param.key} drew ${cell.kind}, not ${expected}`);
@@ -296,6 +309,71 @@ test('real describe output satisfies the panel model validator', () => {
     }
     assert.deepEqual([...emitted].filter((control) => !drawn.has(control)), [],
       'control kinds describe emits that no parameter row drew');
+  }
+
+  // Real rack bypass contract: no bypass rows inside expanded cards, chevrons
+  // only on cards with rows or shared controls, and a compact reset beside the
+  // light when scratch holds a bypass edit (including false over base = true,
+  // while setting back to the underlying default normalizes scratch empty).
+  const bypassEdited = describeStore({ base: { 'glass.bypass.saturation': true } }, (run) => {
+    assert.equal(run(['set', 'glass.bypass.fringing', 'true']).status, 0);
+    assert.equal(run(['set', 'glass.bypass.saturation', 'false']).status, 0);
+  });
+  const bypassNormalized = describeStore({}, (run) => {
+    assert.equal(run(['set', 'glass.bypass.fringing', 'true']).status, 0);
+    assert.equal(run(['set', 'glass.bypass.fringing', 'false']).status, 0);
+  });
+  const [bypassReport, normalizedReport] = inspectModels([bypassEdited, bypassNormalized]);
+  assert.equal(bypassReport.error, undefined);
+  assert.equal(normalizedReport.error, undefined);
+  for (const device of bypassEdited.rack.devices) {
+    assert.equal(bypassReport.cells[device.bypass], undefined,
+      `${device.bypass} must not render as an expanded row`);
+  }
+  assert.deepEqual(Object.keys(bypassReport.chevrons).sort(), [
+    'aurora:chevron',
+    'backdrop:chevron',
+    'distortion:chevron',
+    'noise:chevron',
+    'refraction:chevron',
+    'tint:chevron',
+  ]);
+  assert.deepEqual(Object.keys(bypassReport.bypassResets).sort(), [
+    'fringing:bypass-reset',
+    'saturation:bypass-reset',
+  ]);
+  assert.deepEqual(Object.keys(normalizedReport.bypassResets), []);
+});
+
+test('glass.ring.accent and its solo subgroup heading show only under the familiar ring source', () => {
+  const familiar = describeStore({ base: { 'glass.ring.colorSource': 'familiar' } });
+  const noctalia = describeStore({ base: { 'glass.ring.colorSource': 'noctalia' } });
+  const manual = describeStore({ base: { 'glass.ring.colorSource': 'manual' } });
+  const [familiarReport, noctaliaReport, manualReport] = inspectModels([familiar, noctalia, manual]);
+
+  const accentHeading = 'Signal accent — any window with a signal';
+  const stableHeadings = [
+    'Band — every window',
+    'Focus light — focused window only',
+    'Attention light — any window with a signal',
+  ];
+
+  assert.equal(familiarReport.error, undefined);
+  assert.equal(familiarReport.cells['glass.ring.accent']?.kind, 'slider');
+  assert.equal(familiarReport.labels[accentHeading], true);
+
+  for (const [source, report] of [['noctalia', noctaliaReport], ['manual', manualReport]]) {
+    assert.equal(report.error, undefined, `${source}: ${report.error}`);
+    assert.equal(report.cells['glass.ring.accent'], undefined, `${source}: accent slider hides`);
+    assert.equal(report.labels[accentHeading], undefined, `${source}: solo subgroup heading hides`);
+  }
+
+  for (const [source, report] of [['familiar', familiarReport], ['noctalia', noctaliaReport], ['manual', manualReport]]) {
+    for (const heading of stableHeadings) {
+      assert.equal(report.labels[heading], true, `${source}: keeps ${heading}`);
+    }
+    assert.equal(report.cells['glass.ring.edgeTint']?.kind, 'toggle', `${source}: attention toggle stays`);
+    assert.equal(report.cells['glass.attention.intensity']?.kind, 'slider', `${source}: attention slider stays`);
   }
 });
 
@@ -515,17 +593,7 @@ test('the panel captures exactly the prism rows of tools/keys.toml', () => {
 // encode are single C calls, so their stand-ins run unhooked.
 const costHarness = String.raw`
 local pluginDir, model = arg[1], MODEL
-
-local function canonical(value)
-  if type(value) == "number" then return string.format("%.17g", value) end
-  if type(value) ~= "table" then return type(value) == "string" and string.format("%q", value) or tostring(value) end
-  local keys = {}
-  for key in pairs(value) do keys[#keys + 1] = key end
-  table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
-  local parts = {}
-  for _, key in ipairs(keys) do parts[#parts + 1] = tostring(key) .. "=" .. canonical(value[key]) end
-  return "{" .. table.concat(parts, ",") .. "}"
-end
+local canonical = dofile(arg[2])
 local function copyOf(value)
   if type(value) ~= "table" then return value end
   local copied = {}

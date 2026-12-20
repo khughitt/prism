@@ -673,6 +673,18 @@ test('palette tint controls are shared with explicit source and mix contracts', 
   assert.deepEqual(defs.get('glass.ring.color').ui.when,
     { param: 'glass.ring.colorSource', in: ['manual'], otherwise: 'effective' });
   assert.match(defs.get('glass.ring.color').description, /editable under the manual source/);
+  assert.deepEqual(defs.get('glass.ring.accent').ui.when,
+    { param: 'glass.ring.colorSource', in: ['familiar'], otherwise: 'hidden' });
+  for (const key of [
+    'glass.ring.edgeTint',
+    'glass.attention.intensity',
+    'glass.attention.softness',
+    'glass.attention.width',
+    'glass.attention.travel',
+    'glass.attention.rate',
+  ]) {
+    assert.equal(defs.get(key).ui.when, undefined, `${key} stays visible under every ring source`);
+  }
   for (const [key, label, order, state] of [
     ['glass.accentTint', 'Session hue', 245, 'focused'],
     ['glass.inactive.accentTint', 'Unfocused session hue', 246, 'unfocused'],

@@ -9,7 +9,6 @@ import { loadStore, loadLayers, withScratch } from '../layers.js';
 import { readActive } from '../contexts.js';
 import { readScratch, writeScratch } from '../scratch.js';
 import { planReset, visibleGroups } from '../reset.js';
-import { assertPairLayout } from '../migrate.js';
 import { lockPath } from '../paths.js';
 import { load, snapshot } from './load.js';
 import { report, UNCHANGED } from './outcome.js';
@@ -52,7 +51,6 @@ export async function unset({ positionals, options }, io) {
   let resolved;
 
   await withLock(lockPath(), async () => {
-    assertPairLayout();
     const active = readActive();
     const layers = loadLayers(active);
     const base = readValues();

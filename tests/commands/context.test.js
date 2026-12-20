@@ -19,7 +19,7 @@ fs.writeFileSync(path.join(integ, 'slowsink', 'manifest.yaml'),
 process.env.PRISM_INTEGRATIONS_DIR = integ;
 
 const cli = await import('../../src/cli.js');
-const { activePath, scratchPath, resolvedPath, valuesPath, defsDir } = await import('../../src/paths.js');
+const { activePath, resolvedPath, valuesPath, defsDir } = await import('../../src/paths.js');
 const { contextPath, readActive, readContext, writeActive, writeContext, writeLook, readPair, writeRuntime } = await import('../../src/contexts.js');
 const { readScratch, writeScratch } = await import('../../src/scratch.js');
 const { loadDefs } = await import('../../src/defs.js');
@@ -98,6 +98,11 @@ test('list discovers identical ids in every look and show can inspect an inactiv
     '_source: /dark\nglass.ior: 1.4\n');
   assert.equal((await runCaptured(['context', 'show', 'wallpaper', 'w1', '--look', 'default'])).stdout,
     '_source: /default\nglass.ior: 1.2\n');
+  assert.equal((await runCaptured(['context', 'show', '--look', 'profile:Dark', 'wallpaper', 'w1'])).stdout,
+    '_source: /dark\nglass.ior: 1.4\n');
+  const badLook = await runCaptured(['context', 'show', 'profile', 'Aurora', '--look', 'default']);
+  assert.equal(badLook.code, 1);
+  assert.match(badLook.stderr, /usage: prism context show wallpaper <id> \[--look <look-token>\]/);
   assert.match((await runCaptured(['context', 'show', 'profile', 'Aurora'])).stdout, /_wallpapers:\n  w1:/);
 });
 
@@ -817,4 +822,68 @@ test('profile selection and wallpaper rotation commute with empty scratch', asyn
   assert.equal((await runCaptured(['context', 'activate', 'profile', 'Dark'])).code, 0);
   assert.deepEqual(loadStore(defs).params, first);
   assert.deepEqual(readScratch(), {});
+});
+
+test('context list and show omit retired pair-layout fields and ignore stray pre-pair-layout files', async () => {
+  writeLook('Aurora', { values: { 'glass.ior': 1.3 }, wallpapers: {} });
+  fs.writeFileSync(contextPath('profile', 'Broken'), 'glass.ior: [\n');
+  fs.mkdirSync(path.join(process.env.PRISM_CONFIG_DIR, 'contexts', 'wallpaper'), { recursive: true });
+  fs.writeFileSync(path.join(process.env.PRISM_CONFIG_DIR, 'contexts', 'wallpaper', 'w1.yaml'), '_source: /w\nglass.ior: 1.5\n');
+  fs.writeFileSync(path.join(process.env.PRISM_STATE_DIR, 'scratch.yaml'), 'glass.ior: 1.6\n');
+
+  const listed = await runCaptured(['--json', 'context', 'list']);
+  assert.equal(listed.code, 0, listed.stderr);
+  const listDoc = JSON.parse(listed.stdout);
+  assert.equal(Object.hasOwn(listDoc, 'oldPairLayout'), false);
+  assert.doesNotMatch(listed.stdout + listed.stderr, /old pair layout|migrate pairs/);
+
+  const shownGood = await runCaptured(['--json', 'context', 'show', 'profile', 'Aurora']);
+  assert.equal(shownGood.code, 0, shownGood.stderr);
+  assert.deepEqual(JSON.parse(shownGood.stdout).warnings, []);
+
+  const shownBad = await runCaptured(['--json', 'context', 'show', 'profile', 'Broken']);
+  assert.equal(shownBad.code, 0, shownBad.stderr);
+  const badDoc = JSON.parse(shownBad.stdout);
+  assert.equal(badDoc.warnings.length, 1);
+  assert.match(badDoc.warnings[0].detail, /profile Broken:.*invalid YAML/);
+});
+
+test('context list reads each profile file once and omits a profile removed mid-scan', async (t) => {
+  writeLook('Aurora', { values: { 'glass.ior': 1.3 }, wallpapers: { w1: { source: '/a', values: {} } } });
+  writeLook('constructor', { values: { 'glass.ior': 1.4 }, wallpapers: {} });
+  fs.writeFileSync(contextPath('profile', 'Broken'), 'glass.ior: [\n');
+  const auroraFile = contextPath('profile', 'Aurora');
+  const brokenFile = contextPath('profile', 'Broken');
+  const vanishedFile = contextPath('profile', 'constructor');
+
+  const counts = new Map();
+  const originalRead = fs.readFileSync;
+  t.mock.method(fs, 'readFileSync', function (file, ...rest) {
+    const key = String(file);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    if (key === vanishedFile) {
+      fs.rmSync(vanishedFile, { force: true });
+      const err = new Error(`ENOENT: ${vanishedFile}`);
+      err.code = 'ENOENT';
+      throw err;
+    }
+    return originalRead.call(this, file, ...rest);
+  });
+
+  const listed = await runCaptured(['--json', 'context', 'list']);
+  assert.equal(listed.code, 0, listed.stderr);
+  const doc = JSON.parse(listed.stdout);
+  assert.equal(counts.get(auroraFile), 1, 'valid profile YAML is read once');
+  assert.equal(counts.get(brokenFile), 1, 'malformed profile YAML is read once');
+  assert.equal(counts.get(vanishedFile), 1, 'disappeared profile YAML is checked once');
+  assert.deepEqual(doc.contexts.map((c) => [c.name, c.error !== null]), [
+    ['Aurora', false],
+    ['Broken', true],
+  ]);
+  assert.equal(doc.errors.length, 1);
+  assert.equal(doc.errors[0].look, 'Broken');
+  assert.match(doc.errors[0].detail, /invalid YAML/);
+  assert.deepEqual(doc.pairs, [
+    { look: 'Aurora', id: 'w1', source: '/a', active: false, untuned: false },
+  ]);
 });

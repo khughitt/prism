@@ -12,8 +12,6 @@ import { readJson, writeJsonAtomic } from './store.js';
 // them and scratch above; the look is base then profile, and the deltas ride
 // on top of the look; see docs/store.md for records and transitions.
 export const LAYER_ORDER = ['profile', 'wallpaper', 'state'];
-// The kinds that are sparse, hook-activated deltas over the look.
-export const DELTA_KINDS = ['wallpaper', 'state'];
 // Kinds a verb may name. `state` is reserved until its activation sources are designed.
 export const VERB_KINDS = ['profile', 'wallpaper'];
 
@@ -38,31 +36,25 @@ export function parseLookToken(token) {
   return name;
 }
 
-export function parseExpectedSlots(args) {
-  const first = args.findIndex((arg) => arg === '--expect-look' || arg === '--expect-wallpaper');
-  if (first < 0) return { args, expected: null };
-  const suffix = args.slice(first);
-  if (suffix.length !== 4) throw new Error('expected slots require both --expect-look and --expect-wallpaper');
-  const flags = {};
-  for (let index = 0; index < suffix.length; index += 2) {
-    const flag = suffix[index];
-    if (!['--expect-look', '--expect-wallpaper'].includes(flag) || Object.hasOwn(flags, flag)) {
-      throw new Error('expected slots require one --expect-look and one --expect-wallpaper');
-    }
-    flags[flag] = suffix[index + 1];
-  }
-  if (!Object.hasOwn(flags, '--expect-look') || !Object.hasOwn(flags, '--expect-wallpaper')) {
+/**
+ * @param {{ 'expect-look'?: string, 'expect-wallpaper'?: string }} options
+ * @returns {ExpectedSlots | null}
+ */
+export function parseExpectedSlots(options) {
+  const look = options['expect-look'];
+  const wallpaper = options['expect-wallpaper'];
+  if (look === undefined && wallpaper === undefined) return null;
+  if (look === undefined || wallpaper === undefined) {
     throw new Error('expected slots require both --expect-look and --expect-wallpaper');
   }
-  const wallpaper = flags['--expect-wallpaper'];
-  const profile = parseLookToken(flags['--expect-look']);
+  const profile = parseLookToken(look);
   let id = null;
   if (wallpaper !== 'none') {
     if (!wallpaper?.startsWith('id:')) throw new Error(`invalid expected wallpaper token ${JSON.stringify(wallpaper)}`);
     id = wallpaper.slice(3);
     assertName(id);
   }
-  return { args: args.slice(0, first), expected: { profile, wallpaper: id } };
+  return { profile, wallpaper: id };
 }
 
 /**
@@ -193,17 +185,6 @@ export function readPair(look, id) {
   const document = readLook(look);
   if (document === null) throw new Error(`profile ${look}: no such look`);
   return Object.hasOwn(document.wallpapers, id) ? document.wallpapers[id] : null;
-}
-
-export function listPairs() {
-  const out = [];
-  for (const look of [null, ...listContexts().profile]) {
-    const document = readLook(look);
-    for (const [id, pair] of Object.entries(document.wallpapers)) {
-      out.push({ look, id, source: pair.source, values: pair.values });
-    }
-  }
-  return out;
 }
 
 export function validateRuntimeRecord(record) {

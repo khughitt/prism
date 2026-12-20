@@ -485,15 +485,26 @@ H.load("panel.luau")
 onOpen({})
 host.described(host.describeOk())
 
--- Expanding a card shows the bypass row first, then details; the bypass row
--- carries the ordinary reset that issues unset.
+-- Expanding a card shows its details without repeating the bypass toggle.
+-- Cards with nothing to expand (empty rows and shared) have no chevron and no
+-- expanded state; clicking their name is a no-op.
 local function chevron(device)
   for _, button in ipairs(collect(byKey(host.rendered, device .. ":card")[1], "button")) do
     if button.props.tooltip == "Show details" or button.props.tooltip == "Hide details" then return button end
   end
   return nil
 end
+local function bypassReset(device)
+  return byKey(host.rendered, device .. ":bypass-reset")[1]
+end
+equal(chevron("backdrop"), nil, "a card with empty rows and shared has no chevron")
+equal(chevron("saturation"), nil, "a bypassed card with no details has no chevron")
 equal(chevron("noise").props.tooltip, "Show details")
+local commandsBeforeNameClick, treeBeforeNameClick = #host.commands, host.rendered
+byKey(host.rendered, "glass.roughness:name")[1].props.onClick()
+assert(host.rendered == treeBeforeNameClick, "clicking a non-expandable card title must not expand or re-render")
+equal(#host.commands, commandsBeforeNameClick, "clicking a non-expandable card title writes nothing")
+
 local commandsBeforeExpansion = #host.commands
 byKey(host.rendered, "glass.noise:name")[1].props.onClick()
 equal(chevron("noise").props.tooltip, "Hide details", "card titles expand details")
@@ -523,27 +534,101 @@ for _, spacer in ipairs(collect(host.rendered, "spacer")) do
 end
 
 local expandedToggles = collect(noiseCard, "toggle")
-equal(#expandedToggles, 1, "the bypass row's toggle")
+equal(#expandedToggles, 0, "expanded cards drop the redundant bypass toggle row")
+equal(#byKey(noiseCard, "glass.bypass.noise:row"), 0, "no bypass row renders inside an expanded card")
 local detailRows = {}
 for _, node in ipairs(collect(noiseCard, "column")) do
   if node.props.key == "glass.bypass.noise:row" or node.props.key == "glass.noiseType:row" then
     detailRows[#detailRows + 1] = node.props.key
   end
 end
-equal(detailRows, { "glass.bypass.noise:row", "glass.noiseType:row" })
-host.model.params[12].layer, host.model.params[12].held = "scratch", { "base", "scratch" }
+equal(detailRows, { "glass.noiseType:row" })
+
+-- Compact bypass reset beside the light: absent until the bypass is edited in
+-- scratch, reachable without expanding the card, and issues prism unset.
+equal(bypassReset("backdrop"), nil, "an unedited default bypass shows no restore button")
+equal(bypassReset("saturation"), nil, "an unedited base bypass shows no restore button")
+equal(bypassReset("noise"), nil, "an unedited expandable card bypass shows no restore button")
+
+light("backdrop").props.onClick()
+equal(host.commands[#host.commands], Shell.command({ "prism", "set", "glass.bypass.backdrop", "true" }))
+host.commandCallback({ exitCode = 0, stdout = "" })
+local backdropHead = byKey(host.rendered, "backdrop:card")[1].children[1].children[1]
+equal(backdropHead.children[1].props.key, "backdrop:light", "the light stays first in the card head")
+equal(backdropHead.children[2].props.key, "backdrop:bypass-reset", "the restore button sits immediately beside the light")
+local backdropReset = bypassReset("backdrop")
+equal(backdropReset.props.glyph, "restore")
+equal(backdropReset.props.variant, "ghost")
+equal(backdropReset.props.controlSize, "sm")
+equal(backdropReset.props.tooltip, "Revert bypass edit")
+equal(backdropReset.props.opacity, 1.0)
+equal(backdropReset.props.enabled, true)
+
+local staleBackdropReset = backdropReset
+staleBackdropReset.props.onClick()
+equal(host.commands[#host.commands], Shell.command({ "prism", "unset", "glass.bypass.backdrop" }),
+  "the compact restore button enqueues prism unset")
+equal(host.model.params[11].value, false, "reverting restores backdrop's default fallback")
+equal(host.model.params[11].edited, false)
+equal(bypassReset("backdrop"), nil, "reverting hides the restore button immediately")
+local commandsBeforeStaleReset = #host.commands
+staleBackdropReset.props.onClick()
+equal(#host.commands, commandsBeforeStaleReset, "a stale bypass-reset closure does nothing once unedited")
+host.commandCallback({ exitCode = 0, stdout = "" })
 host.described(host.describeOk())
-chevron("saturation").props.onClick()
-local saturationCard = byKey(host.rendered, "saturation:card")[1]
-local bypassReset
-for _, button in ipairs(collect(saturationCard, "button")) do
-  if button.props.tooltip == "Revert edit" and button.props.opacity == 1.0 then bypassReset = button end
+
+-- A non-expandable card (saturation, base = true) toggled to false via the
+-- light persists a real false scratch override over base; its compact reset
+-- appears without expanding and restores base's true, opacity, and hints.
+-- glass.roughness is already edited in scratch, so Focus moves from 1 to 2 edits.
+host.model.params[12].fallback = true
+host.described(host.describeOk())
+light("saturation").props.onClick()
+equal(host.commands[#host.commands], Shell.command({ "prism", "set", "glass.bypass.saturation", "false" }),
+  "clicking a base-bypassed light writes a false scratch override")
+host.commandCallback({ exitCode = 0, stdout = "" })
+equal(chevron("saturation"), nil, "saturation stays non-expandable while its bypass is edited")
+equal(byKey(host.rendered, "saturation:card")[1].props.opacity, 1.0, "unbypassing restores full card opacity")
+local function hasButtonTooltip(text)
+  for _, button in ipairs(collect(host.rendered, "button")) do
+    if button.props.tooltip == text and button.props.opacity == 1.0 then return true end
+  end
+  return false
 end
-assert(bypassReset, "the edited bypass row offers a full-strength reset")
-bypassReset.props.onClick()
+assert(hasButtonTooltip("Revert section (2)"), "Focus section revert counts the edited bypass alongside roughness")
+local saturationReset = bypassReset("saturation")
+assert(saturationReset, "the edited non-expandable card offers a compact bypass reset")
+equal(saturationReset.props.tooltip, "Revert bypass edit")
+equal(saturationReset.props.opacity, 1.0)
+saturationReset.props.onClick()
 assert(host.commands[#host.commands]:find("'unset' 'glass.bypass.saturation'", 1, true), "bypass reset enqueues prism unset")
-host.commandCallback({exitCode = 0, stdout = ""})
+equal(host.model.params[12].value, true, "bypass reset optimistically restores the fallback value")
+equal(host.model.params[12].edited, false)
+assert(hasButtonTooltip("Revert section (1)"), "reverting the bypass drops Focus's section edit count by one")
+equal(byKey(host.rendered, "saturation:card")[1].props.opacity < 1.0, true, "reverted bypassed card dims immediately")
+equal(bypassReset("saturation"), nil, "reverted bypass hides its compact reset")
+local restoredHints = {}
+for _, label in ipairs(collect(host.rendered, "label")) do restoredHints[label.props.text or ""] = true end
+assert(restoredHints["Blur is flattened while Saturation is bypassed"],
+  "reverted bypass immediately restores downstream attenuates hints")
+host.commandCallback({ exitCode = 0, stdout = "" })
+host.model.params[12].value, host.model.params[12].fallback = true, false
 host.model.params[12].layer, host.model.params[12].held = "base", { "base" }
+host.described(host.describeOk())
+
+-- An unavailable bypass that is edited in scratch keeps its restore button
+-- disabled and handler-guarded, matching ordinary unavailable rows.
+noiseBypass.effectiveDrag = nil
+noiseBypass.layer, noiseBypass.held = "scratch", { "scratch" }
+host.described(host.describeOk())
+local unavailableReset = bypassReset("noise")
+assert(unavailableReset, "an edited unavailable bypass still renders its disabled restore button")
+equal(unavailableReset.props.enabled, false, "an unavailable bypass reset is disabled")
+local commandsBeforeUnavailableReset = #host.commands
+unavailableReset.props.onClick()
+equal(#host.commands, commandsBeforeUnavailableReset, "an unavailable bypass reset is handler-guarded")
+noiseBypass.effectiveDrag = "release"
+noiseBypass.layer, noiseBypass.held = "default", {}
 host.described(host.describeOk())
 
 -- Expansion survives close and reopen within a session.
@@ -553,6 +638,173 @@ host.described(host.describeOk())
 equal(chevron("noise").props.tooltip, "Hide details")
 chevron("noise").props.onClick()
 equal(chevron("noise").props.tooltip, "Show details")
+
+-- A card whose only detail row is hidden by ui.when loses its chevron and
+-- expanded state while hidden, and regains them when the gate opens again.
+;(function()
+  local gated = H.layeredModel()
+  gated.params[#gated.params + 1] = {
+    key = "glass.tintSource", value = "noctalia", default = "noctalia", layer = "default", fallback = "noctalia",
+    held = {}, neutral = "manual", effectiveDrag = "release", values = { "familiar", "noctalia", "manual" },
+    ui = { control = "select", group = "Glass", order = 15, label = "Tint source" },
+  }
+  gated.params[#gated.params + 1] = {
+    key = "glass.tintAccentMix", value = 0.3, default = 0.1, layer = "default", fallback = 0.1,
+    held = {}, neutral = 0, effectiveDrag = "release", range = { 0, 1 },
+    ui = { control = "slider", group = "Focus", order = 244, step = 0.01, label = "Palette accent mix",
+      when = { param = "glass.tintSource", ["in"] = { "noctalia" }, otherwise = "hidden" } },
+  }
+  gated.rack.devices[1].shared = { "glass.tintAccentMix" }
+  local savedModel = host.model
+  H.renderModel(gated)
+  local openChevron = chevron("backdrop")
+  assert(openChevron and openChevron.props.tooltip == "Show details", "visible gated detail shows chevron")
+  openChevron.props.onClick()
+  assert(byKey(host.rendered, "glass.tintAccentMix:row")[1], "expanded gated detail renders")
+  local staleHideChevron = chevron("backdrop")
+
+  -- Flip gate to manual: the only detail hides, so the chevron and expanded
+  -- state both disappear, and stale chevron / name clicks stay inert.
+  H.cellFor(host.rendered, "glass.tintSource").children[2].props.onChange(2)
+  equal(chevron("backdrop"), nil, "hiding a card's only detail removes its chevron")
+  equal(byKey(host.rendered, "glass.tintAccentMix:row")[1], nil, "hidden detail does not render")
+  local treeWhileHidden = host.rendered
+  byKey(host.rendered, "glass.roughness:name")[1].props.onClick()
+  assert(host.rendered == treeWhileHidden, "name click is inert while all details are gated out")
+  staleHideChevron.props.onClick()
+  assert(host.rendered == treeWhileHidden, "stale chevron closure cannot toggle a non-expandable card")
+
+  -- Flip gate back to noctalia: chevron returns.
+  H.cellFor(host.rendered, "glass.tintSource").children[2].props.onChange(1)
+  assert(chevron("backdrop"), "reopening the gate restores the chevron")
+
+  -- Even between an accepted describe and its deferred frame-tick render,
+  -- a stale chevron click checks live gates from state.model rather than
+  -- the previous render's gates.
+  local preDescribeChevron = chevron("backdrop")
+  local gatedClosed = host.copy(gated)
+  gatedClosed.params[#gatedClosed.params - 1].value = "manual"
+  host.model = gatedClosed
+  update(); update()
+  host.rawDescribed(host.describeOk())
+  local treeBeforeTick = host.rendered
+  preDescribeChevron.props.onClick()
+  assert(host.rendered == treeBeforeTick, "chevron click before frame tick respects newly accepted gates")
+  onFrameTick(16)
+  equal(chevron("backdrop"), nil, "frame tick renders the card without a chevron")
+
+  host.model = savedModel
+  H.load("panel.luau")
+  onOpen({})
+  host.described(host.describeOk())
+end)()
+
+-- Rack header expand/collapse-all control: one ghost sm button over expandable
+-- cards, sharing state.expanded with individual chevrons.
+;(function()
+  local savedModel = host.model
+  local multi = host.copy(savedModel)
+  multi.params[#multi.params + 1] = {
+    key = "glass.tintSource", value = "noctalia", default = "noctalia", layer = "default", fallback = "noctalia",
+    held = {}, neutral = "manual", effectiveDrag = "release", values = { "familiar", "noctalia", "manual" },
+    ui = { control = "select", group = "Glass", order = 15, label = "Tint source" },
+  }
+  multi.params[#multi.params + 1] = {
+    key = "glass.tintAccentMix", value = 0.3, default = 0.1, layer = "default", fallback = 0.1,
+    held = {}, neutral = 0, effectiveDrag = "release", range = { 0, 1 },
+    ui = { control = "slider", group = "Focus", order = 244, step = 0.01, label = "Palette accent mix",
+      when = { param = "glass.tintSource", ["in"] = { "noctalia" }, otherwise = "hidden" } },
+  }
+  multi.rack.devices[1].shared = { "glass.tintAccentMix" }
+  H.renderModel(multi)
+
+  local function expandAllButton()
+    return byKey(host.rendered, "Focus:expand-all")[1]
+  end
+
+  local btn = expandAllButton()
+  assert(btn, "rack header carries expand-all button while expandable cards exist")
+  equal(btn.props.variant, "ghost")
+  equal(btn.props.controlSize, "sm")
+  equal(btn.props.glyph, "chevrons-down")
+  equal(btn.props.tooltip, "Show every card's details")
+  equal(byKey(host.rendered, "Glass:expand-all")[1], nil, "ordinary sections carry no expand-all button")
+  equal(byKey(host.rendered, "Ring:expand-all")[1], nil, "ordinary sections carry no expand-all button")
+
+  -- Mixed state: opening one card leaves the rack button on expand-all, which
+  -- opens the remaining collapsed cards without writing parameters.
+  local commandsBeforeBulk = #host.commands
+  chevron("noise").props.onClick()
+  equal(chevron("noise").props.tooltip, "Hide details")
+  equal(chevron("backdrop").props.tooltip, "Show details")
+  equal(expandAllButton().props.glyph, "chevrons-down", "mixed state keeps chevrons-down")
+  equal(expandAllButton().props.tooltip, "Show every card's details", "mixed state prompts to expand remaining cards")
+
+  expandAllButton().props.onClick()
+  equal(#host.commands, commandsBeforeBulk, "expand-all must not write parameters")
+  equal(chevron("noise").props.tooltip, "Hide details", "already-open card stays expanded")
+  equal(chevron("backdrop").props.tooltip, "Hide details", "collapsed card expands")
+  equal(chevron("saturation"), nil, "non-expandable card stays without chevron")
+  equal(expandAllButton().props.glyph, "chevrons-up", "all expanded flips glyph to chevrons-up")
+  equal(expandAllButton().props.tooltip, "Hide every card's details", "all expanded flips tooltip to collapse-all")
+
+  -- Individual chevron shares state.expanded: closing one card flips the
+  -- header button back to expand-all.
+  chevron("backdrop").props.onClick()
+  equal(expandAllButton().props.glyph, "chevrons-down")
+  equal(expandAllButton().props.tooltip, "Show every card's details")
+  expandAllButton().props.onClick()
+  equal(expandAllButton().props.glyph, "chevrons-up")
+
+  -- Collapse-all closes every expanded card and flips back to expand-all.
+  expandAllButton().props.onClick()
+  equal(#host.commands, commandsBeforeBulk, "collapse-all must not write parameters")
+  equal(chevron("noise").props.tooltip, "Show details")
+  equal(chevron("backdrop").props.tooltip, "Show details")
+  equal(expandAllButton().props.glyph, "chevrons-down")
+  equal(expandAllButton().props.tooltip, "Show every card's details")
+
+  -- Expand-all from all-collapsed opens every expandable card in one click,
+  -- and survives close/reopen within the session.
+  expandAllButton().props.onClick()
+  equal(chevron("noise").props.tooltip, "Hide details")
+  equal(chevron("backdrop").props.tooltip, "Hide details")
+  equal(expandAllButton().props.glyph, "chevrons-up")
+  onClose()
+  onOpen({})
+  host.described(host.describeOk())
+  equal(expandAllButton().props.glyph, "chevrons-up", "expand-all state survives close and reopen")
+
+  -- Gate change: closing backdrop's only detail while noise is open leaves all
+  -- remaining expandable cards open (chevrons-up); when no card is expandable,
+  -- the button hides and a stale pre-tick closure is inert.
+  chevron("backdrop").props.onClick()
+  equal(expandAllButton().props.glyph, "chevrons-down")
+  H.cellFor(host.rendered, "glass.tintSource").children[2].props.onChange(2)
+  equal(chevron("backdrop"), nil)
+  equal(expandAllButton().props.glyph, "chevrons-up", "gating out the only collapsed card flips header to collapse-all")
+
+  local staleBulk = expandAllButton()
+  local noDetails = host.copy(multi)
+  noDetails.params[#noDetails.params - 1].value = "manual"
+  for index = #noDetails.params, 1, -1 do
+    if noDetails.params[index].key == "glass.noiseType" then table.remove(noDetails.params, index) end
+  end
+  noDetails.rack.devices[3].shared = {}
+  host.model = noDetails
+  update(); update()
+  host.rawDescribed(host.describeOk())
+  local treeBeforeBulkTick = host.rendered
+  staleBulk.props.onClick()
+  assert(host.rendered == treeBeforeBulkTick, "stale expand-all click before frame tick respects live empty details")
+  onFrameTick(16)
+  equal(expandAllButton(), nil, "rack header omits expand-all button when no card is expandable")
+
+  host.model = savedModel
+  H.load("panel.luau")
+  onOpen({})
+  host.described(host.describeOk())
+end)()
 
 -- A plain matrix section outside the rack still renders.
 local extraSliders = {}

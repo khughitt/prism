@@ -20,8 +20,7 @@ export const COMMANDS = [
   { path: ['apply'], summary: 'Render the resolved state into every sink, or the named sinks', args: [{ name: 'sink', value: 'string', required: false, variadic: true }] },
   { path: ['requirements'], summary: 'What each sink needs installed' },
   { path: ['doctor'], summary: 'Check the installation and the sinks' },
-  { path: ['migrate'], summary: 'Migrate the store to the current definitions, or its pairs to the current layout',
-    args: [{ name: 'target', value: 'enum', values: ['pairs'], required: false }] },
+  { path: ['migrate'], summary: 'Migrate the store to the current definitions' },
   { path: ['commit'], summary: 'Save the pending edits into base, the loaded profile (or a new one by name), or the on-screen wallpaper pair',
     args: [{ name: 'destination', value: 'enum', values: ['base', 'profile', 'wallpaper'], required: true }, { name: 'name', value: 'string', required: false }],
     options: EXPECT },
@@ -205,13 +204,4 @@ export function completionScript(shell) {
   if (shell === 'zsh') return `#compdef prism\n_prism() {\n  local -a c\n  c=("\${(@f)$(PRISM_COMPLETE=zsh PRISM_COMPLETE_INDEX=$((CURRENT-1)) prism -- "\${words[@]}" 2>/dev/null)}")\n  c=("\${c[@]//$'\\t'/:}")\n  [[ -n $c ]] && _describe 'prism' c\n}\ncompdef _prism prism\n`;
   if (shell === 'bash') return `_prism() {\n  local IFS=$'\\n'\n  COMPREPLY=($(PRISM_COMPLETE=bash PRISM_COMPLETE_INDEX=$COMP_CWORD prism -- "\${COMP_WORDS[@]}" 2>/dev/null | cut -f1))\n}\ncomplete -F _prism prism\n`;
   throw new UsageError(`unknown shell ${JSON.stringify(shell)}`);
-}
-
-// The declared table validates the options; the verbs still read the expected-slot
-// pair and `--look` positionally, as the panel sends them.
-export function expectedArgs(positionals, options) {
-  const args = [...positionals];
-  if (options['expect-look'] !== undefined) args.push('--expect-look', options['expect-look']);
-  if (options['expect-wallpaper'] !== undefined) args.push('--expect-wallpaper', options['expect-wallpaper']);
-  return args;
 }

@@ -8,7 +8,8 @@ process.env.PRISM_CONFIG_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-mig-
 process.env.PRISM_STATE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-mig-state-'));
 
 const { loadDefs } = await import('../src/defs.js');
-const { defsDir, valuesPath } = await import('../src/paths.js');
+const { activePath, defsDir, stateDir, valuesPath } = await import('../src/paths.js');
+const { writeScratch } = await import('../src/scratch.js');
 const { readValues, writeValues } = await import('../src/values.js');
 const { writeContext, readContext, contextPath } = await import('../src/contexts.js');
 const { replacements, convertValue, migrateValues, planMigration, backupDir, writeBackup, writeMigrated } =
@@ -117,6 +118,27 @@ test('writeBackup refuses a config-relative path that would escape its directory
   fs.writeFileSync(outside, 'glass.ring.sweepMs: 0\n');
   assert.throws(() => writeBackup([{ kind: 'base', path: outside }], now), /backup source outside config directory/);
   assert.deepEqual(fs.readdirSync(backupDir(now)), []);
+
+  const retiredScratch = path.join(stateDir(), 'scratch.yaml');
+  fs.writeFileSync(retiredScratch, 'glass.ior: 1.3\n');
+  assert.throws(() => writeBackup([{ kind: 'scratch', path: retiredScratch }], now, { unique: true }),
+    /backup source outside config directory/);
+});
+
+test('writeBackup unique option creates distinct timestamped directories and preserves active.json', () => {
+  fs.writeFileSync(valuesPath(), 'glass.ring.sweepMs: 9000\n');
+  writeScratch({ 'glass.ring.sweepMs': 0 });
+  const now = new Date('2026-09-19T22:41:07Z');
+  const plan = planMigration(defs);
+  const first = writeBackup(plan, now, { unique: true });
+  const second = writeBackup(plan, now, { unique: true });
+  assert.notEqual(first, second);
+  assert.ok(first.startsWith(`${backupDir(now)}-`), first);
+  assert.ok(second.startsWith(`${backupDir(now)}-`), second);
+  for (const dir of [first, second]) {
+    assert.deepEqual(fs.readFileSync(path.join(dir, 'values.yaml')), fs.readFileSync(valuesPath()));
+    assert.deepEqual(fs.readFileSync(path.join(dir, 'state', 'active.json')), fs.readFileSync(activePath()));
+  }
 });
 
 test('writeMigrated rewrites one file through the store writers, and a migrated store plans nothing', () => {

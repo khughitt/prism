@@ -7,7 +7,7 @@ import { execFileSync, fork, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { steady, TIMING } from '../../../integrations/niri/switch.js';
 import { loadDefs } from '../../../src/defs.js';
-import { listPairs, listContexts, readLook, readRuntime } from '../../../src/contexts.js';
+import { listContexts, readLook, readRuntime } from '../../../src/contexts.js';
 import { checkLayer } from '../../../src/resolve.js';
 import { writePreviousDefs } from '../../support/previous-defs.js';
 
@@ -481,7 +481,9 @@ test('after both released, a saved profile and a rollback: both stores go back b
     Object.assign(process.env, { PRISM_CONFIG_DIR: host.dir('config'), PRISM_STATE_DIR: host.dir('state') });
     try {
       for (const look of [null, ...listContexts().profile]) checkLayer(previous, readLook(look).values, look ?? 'base');
-      for (const { look, id, values } of listPairs()) checkLayer(previous, values, `${look} ${id}`);
+      for (const look of [null, ...listContexts().profile]) {
+        for (const [id, { values }] of Object.entries(readLook(look).wallpapers)) checkLayer(previous, values, `${look} ${id}`);
+      }
       checkLayer(previous, readRuntime().scratch, 'scratch');
     } finally {
       for (const [name, value] of Object.entries({ PRISM_CONFIG_DIR, PRISM_STATE_DIR })) {

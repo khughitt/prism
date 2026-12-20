@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { activePath } from './paths.js';
 import { listContexts, lookPath, readLook, readRuntime } from './contexts.js';
-import { assertPairLayout, writeBackup, writeMigrated } from './migrate.js';
+import { writeBackup, writeMigrated } from './migrate.js';
 import { validateValue } from './values.js';
 
 function accepts(defs, key, value) {
@@ -19,7 +19,6 @@ function accepts(defs, key, value) {
 // files: what to write, as planMigration describes them. removed: every dropped
 // entry with the layer it was in, enough to put each one back by hand.
 export function planDowngrade(previousDefs) {
-  assertPairLayout();
   const files = [];
   const removed = [];
   const keep = (values, where) => Object.fromEntries(Object.entries(values).filter(([key, value]) => {

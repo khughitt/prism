@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parse } from 'yaml';
-import { renderNiriFragment, DRY, loadDry, sourceColors, shellRemap, LIGHT_MODE, oklabL }
+import { renderNiriFragment, DRY, sourceColors, shellRemap, LIGHT_MODE, oklabL }
   from '../../../integrations/niri/render.js';
 import { remapRemedy } from '../../../integrations/niri/remedies.js';
 import { execFileSync } from 'node:child_process';
@@ -576,7 +576,6 @@ test('every rack device has a dry entry and every dry entry is a rack device', (
 test('the dry table is the yaml file, verbatim', () => {
   const file = parse(fs.readFileSync(path.join(integrationsDir(), 'niri', 'dry.yaml'), 'utf8'));
   assert.deepEqual(DRY, file);
-  assert.deepEqual(loadDry(), file);
   assert.deepEqual(DRY['glass.bypass.refraction'], { ior: 1, chromaticAberration: 0, anisotropicBlur: 0 });
 });
 

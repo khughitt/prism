@@ -89,15 +89,25 @@ Title has one visible toggle. Other visible groups are sections ordered by UI
 metadata; the rack group contains one card per described device, currently twelve.
 Ordinary sections stay open. Focused/unfocused matrix halves are right/left,
 with fixed name/value/control spans. Section roles cycle primary/secondary/tertiary.
-Rack cards keep their mix row visible, with light/bypass and expandable details;
-expansion is shell-session memory. Requires-bypassed cards use the hollow indicator.
+Rack cards keep their mix row visible, with the head light as the sole bypass
+control; a compact restore button appears beside the light only while scratch
+holds a bypass edit. Cards with visible detail rows or shared controls carry a
+chevron and shell-session expansion state; cards with nothing else to expand
+omit both. The rack header carries one ghost expand/collapse-all button while
+any card is expandable (`chevrons-down` / "Show every card's details" while any
+expandable card is collapsed, flipping to `chevrons-up` / "Hide every card's
+details" once all expandable cards are open), sharing the same shell-session
+expansion state with individual chevrons. Requires-bypassed cards use the hollow
+indicator.
 
-Every visible row has its revert/reset affordance even when inactive, dimmed and
-handler-guarded for no-op. Per-section/global revert, symmetric and neutral counts
-use visible keys; CLI-only terminal-opacity/debug parameters remain outside these
-counts. Actual transitions and commits move every scratch key. Unavailable rows
-are disabled; row markers prefer unavailable, then wallpaper provenance, then live
-drag. Matrix rows combine the two halves' marker precedence.
+Every visible parameter row keeps its revert/reset affordance even when
+inactive, dimmed and handler-guarded for no-op (unlike the compact bypass
+restore button, which appears only when edited). Per-section/global revert,
+symmetric and neutral counts use visible keys; CLI-only terminal-opacity/debug
+parameters remain outside these counts. Actual transitions and commits move
+every scratch key. Unavailable rows are disabled; row markers prefer
+unavailable, then wallpaper provenance, then live drag. Matrix rows combine the
+two halves' marker precedence.
 
 Source-gated colors show an installed swatch and lock beside the selector; a mix
 row keeps its own swatch so the card head does not disappear. Gates affect

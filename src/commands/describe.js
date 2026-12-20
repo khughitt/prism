@@ -12,7 +12,7 @@ const LIVENESS_ORDER = { live: 0, reload: 1, restart: 2 };
 function describeText(store, rack) {
   const active = activeJson(store.active);
   const lines = [
-    `wallpaper: ${active.wallpaper === null ? 'none' : `${active.wallpaper.id}  ${active.wallpaper.path}${active.wallpaper.pinned ? ' (pinned)' : ''}`}`,
+    `wallpaper: ${active.wallpaper === null ? 'none' : `${active.wallpaper.id}  ${active.wallpaper.path}`}`,
     `profile: ${active.profile ?? 'none'}`,
     `edits: ${Object.keys(store.scratch).length}`,
     `profiles: ${store.profiles.length === 0 ? 'none' : store.profiles.join(', ')}`,

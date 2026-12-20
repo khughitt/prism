@@ -13,7 +13,6 @@ export const COSTS = ['cached', 'fragment'];
 export const SCOPES = ['output', 'material', 'window'];
 export const PROGRAMS = ['material', 'effect', 'postprocess'];
 export const KINDS = ['requires', 'attenuates', 'shadows'];
-export const BLUR_FIELDS = ['blur passes', 'blur offset', 'blur noise', 'blur saturation'];
 
 const fail = (msg) => { throw new Error(`invalid pipeline schema: ${msg}`); };
 const oneOf = (where, field, value, allowed) => {
