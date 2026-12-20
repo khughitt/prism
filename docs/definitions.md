@@ -2,7 +2,7 @@
 
 Type: data model, guide; document types 1. Definition, manifest, dry-table and
 rack records are currently unversioned; the vendored renderer pipeline uses format
-1. This describes their fields, validation and maintenance. Related:
+2. This describes their fields, validation and maintenance. Related:
 [store](store.md), [plugin exchange](noctalia-plugin.md) and [desktop setup](desktop.md).
 
 ## Parameter definitions
@@ -13,7 +13,7 @@ Each top-level YAML file in `defs/` contains a list of parameter records.
 | Field | Meaning and accepted values |
 | --- | --- |
 | `key` | Dotted key matching `[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+`. |
-| `type` | `float`, `int`, `bool`, `color`, `enum`, `string`, or `list`. |
+| `type` | `float`, `int`, `bool`, `color`, `enum`, `string`, `list`, or `chain`. |
 | `default` | Required value used below every saved layer; checked during resolution. |
 | `description` | Required string describing the parameter. |
 | `range` | Numeric definitions require two finite increasing endpoints; values include both endpoints. |
@@ -29,11 +29,20 @@ strings, enum members, string arrays, or `#rrggbb`/`#rrggbbaa` colors. Numeric
 values outside their range fail. CLI list values use JSON arrays; booleans use
 `true` or `false`. Unknown saved parameter keys fail even when shadowed.
 
+A `chain` value is the order and placement of the colour devices: an object with
+exactly the pipeline's orderable sites as keys (`source`, `transmit`, `film`), each
+a list of rack device IDs in the order they apply. `glass.chain` is the only one,
+and on the command line it is a JSON object. A device appears at most once in the
+whole value, only where its stage's `placements` allow; a higher layer replaces the
+value whole. An invalid chain in any layer fails by layer, site and device, and
+`prism unset glass.chain` recovers one in the pending edits. Each device's amounts
+stay separate keys, so a layer can change one without restating the order.
+
 ## UI metadata
 
 | Field | Meaning and accepted values |
 | --- | --- |
-| `control` | `slider`, `toggle`, `color`, `select`, or `none`. String/list definitions use `none`. |
+| `control` | `slider`, `toggle`, `color`, `select`, `chain`, or `none`. String/list definitions use `none`. A `chain` definition uses `chain`, which draws no row: the rack's order is its control. |
 | `group` | Required section string. |
 | `label`, `order` | Visible controls require a nonempty label and globally unique integer order. |
 | `step` | Sliders require a positive finite canonical increment; integer sliders require an integer. |
@@ -89,17 +98,25 @@ stage IDs, and a nonempty `devices` list. Each device has only these fields:
 | Field | Meaning |
 | --- | --- |
 | `device`, `label` | Unique ID matching `[a-z][a-zA-Z0-9]*` and nonempty display label. |
-| `stage` | Existing pipeline stage, unique among devices and absent from top-level shared stages. |
+| `stage` | For a fixed device: existing pipeline stage, unique among devices and absent from top-level shared stages. |
+| `optic` | For a movable colour device, instead of `stage`: a pipeline stage that has `placements`. |
 | `mix`, `rows` | Main matrix-row label and list of detail-row labels in the rack group. |
 | `shared` | List of single parameter keys exposed by the device. |
 | `bypass` | A boolean toggle key; the sink supplies its dry meaning. |
 
 Every rack row/single belongs to one device, except its group-header toggle.
-Device order follows pipeline stage order. Bound native nodes must belong to
+Fixed devices are listed in pipeline stage order. Card order is derived: fixed
+devices in that order, with each chain's devices inserted at its site. Bound native nodes must belong to
 that device's stage; every written stage has a device or explicit shared status.
 Authored `category` and `requires` are rejected: site family and dependencies are
 derived. The describe rack adds `site`, `scope`, `family`, `interactions`, and an
-optional earlier-device `requires`. Multiple distinct requirements are rejected.
+optional earlier-device `requires`. Multiple distinct requirements are rejected,
+and only fixed devices may require or be required. Every described device also
+carries `movable`; a movable one carries its legal `placements` and, while it is in
+a chain, its `index` there, with `site`, `scope` and `family` following the chain.
+Beside `devices` the rack has the resolved `chain`, the `unplaced` devices that are
+in no chain, and `chains`: per orderable site its `site`, `before` (how many fixed
+devices precede it), `accepts` (stage IDs it may hold), `family` and `scope`.
 Each interaction has `kind`, other `device`, `why` and `source` (`schema` or `dry`).
 
 Each sink's optional `dry.yaml` maps a `glass.bypass.<device>` key to nonempty
@@ -134,10 +151,24 @@ other color taps. No measured perceptual interactions are asserted here.
 
 ## Direction and limits
 
-The renderer currently fixes stage order. A sequence composition law does not
-enable a reorder control: configurable order or placements need renderer/schema
-support and corresponding Prism bindings before Prism can expose them. The schema
-may describe stages and placement selectors that Prism does not yet control.
+Saturation, noise and tint can be reordered, and noise can also be placed before
+the blur (`source`) or over the finished glass (`film`). Every other stage keeps
+its place. One order serves focused and unfocused glass. The default order is
+Prism's own definition, checked against the schema but not taken from it, so a
+colour device the renderer adds later appears only where a chain names it.
+Set the order with `prism set glass.chain`; the panel shows it but does not yet
+move cards. There is one noise device, though the schema allows four.
+
+A device in no chain is not written and has no effect. Tint is the exception: the
+transmitted colour goes untinted, but ring, aurora and reflection keep its color.
+Bypass is separate: a bypassed device keeps its place and is written dry.
+
+Noise before the blur is one amount per output, taken from the focused value. The
+blur removes most of it: about 4% is left after one pass and less than one 8-bit
+code after three, or at any roughness above 0. It reads as grain only with Frosted
+backdrop off and roughness 0. It redraws with the backdrop rather than the glass:
+about 1.4 ms of GPU time per change while its amount is dragged, against 0.29 ms
+for the same noise in the glass (measured 2026-10-06 on one host).
 
 ## Maintain and diagnose
 

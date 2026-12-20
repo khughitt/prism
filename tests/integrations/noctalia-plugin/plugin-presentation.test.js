@@ -47,16 +47,16 @@ test('shipped presentation is Glass and Lighting sections, a Focus matrix, and a
     }
   }
   assert.deepEqual(rows.map((row) => row.row), [
-    'Frosted backdrop', 'Blur', 'Tint', 'Tint source', 'Palette accent mix', 'Session hue', 'Tint distance', 'Refraction',
+    'Device order', 'Frosted backdrop', 'Blur', 'Tint', 'Tint source', 'Palette accent mix', 'Session hue', 'Tint distance', 'Refraction',
     'Depth', 'Fringing', 'Distortion', 'Distortion detail', 'Directional blur',
-    'Noise', 'Noise type', 'Saturation', 'Iridescence', 'Aurora', 'Drift rate', 'Color A', 'Color B',
+    'Noise', 'Noise type', 'Noise scale', 'Saturation', 'Iridescence', 'Aurora', 'Drift rate', 'Color A', 'Color B',
     'Reflection', 'Edge highlight',
     'Bypass backdrop', 'Bypass distortion', 'Bypass refraction', 'Bypass fringing',
     'Bypass iridescence', 'Bypass directional blur', 'Bypass tint', 'Bypass aurora',
     'Bypass reflection', 'Bypass edge highlight', 'Bypass saturation', 'Bypass noise',
   ]);
   assert.deepEqual(rows.filter((row) => row.single).map((row) => row.single), [
-    'glass.tintSource', 'glass.tintAccentMix', 'glass.noiseType',
+    'glass.chain', 'glass.tintSource', 'glass.tintAccentMix', 'glass.noiseType', 'glass.noiseScale',
     'glass.bypass.backdrop', 'glass.bypass.distortion', 'glass.bypass.refraction',
     'glass.bypass.fringing', 'glass.bypass.iridescence', 'glass.bypass.directionalBlur', 'glass.bypass.tint', 'glass.bypass.aurora',
     'glass.bypass.reflection', 'glass.bypass.edgeHighlight', 'glass.bypass.saturation', 'glass.bypass.noise',

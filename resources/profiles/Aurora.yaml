@@ -15,6 +15,7 @@ glass.keyLight.color: warm-sun
 glass.keyLight.intensity: 1
 glass.keyLight.azimuth: 135
 glass.focusSplit: true
+glass.chain: {source: [], transmit: [saturation, noise, tint], film: []}
 glass.backdropBlur: false
 glass.inactive.backdropBlur: false
 glass.roughness: 0
@@ -39,6 +40,7 @@ glass.inactive.anisotropicBlur: 0
 glass.noise: 0
 glass.inactive.noise: 0
 glass.noiseType: white
+glass.noiseScale: 1
 glass.saturation: 1
 glass.inactive.saturation: 1
 glass.iridescence: 0

@@ -1,3 +1,4 @@
+import { validateChain } from './chain.js';
 import { readLook, writeLook } from './contexts.js';
 
 export function readValues() {
@@ -44,6 +45,13 @@ export function parseCliValue(def, str) {
       if (!Array.isArray(value) || value.some((element) => typeof element !== 'string')) fail();
       return value;
     }
+    case 'chain':
+      try {
+        return JSON.parse(str);
+      } catch {
+        fail();
+      }
+      break;
     case 'string':
       return str;
     default:
@@ -76,6 +84,13 @@ export function validateValue(def, value) {
       if (!Array.isArray(value)) fail('not a list');
       if (value.some((element) => typeof element !== 'string')) {
         fail('list elements must be strings');
+      }
+      break;
+    case 'chain':
+      try {
+        validateChain(def.chain, value);
+      } catch (err) {
+        fail(err.message);
       }
       break;
     case 'string':

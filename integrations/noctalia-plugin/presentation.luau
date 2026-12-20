@@ -351,15 +351,18 @@ end
 
 -- The rack: the group describe names, as an ordered list of device cards. Each
 -- card owns one mix row (always shown), detail rows and shared keys (shown
--- when expanded), and its bypass key. The panel resolves row labels and keys
--- against params itself and refuses a rack that does not cover the group, so
--- a definition added without a device fails loudly instead of vanishing.
+-- when expanded), and its bypass key. The order the devices sit in is the one
+-- chain parameter, which belongs to the rack rather than a card; a device the
+-- chain leaves out is unplaced, and still owns its rows and keys. The panel
+-- resolves row labels and keys against params itself and refuses a rack that does
+-- not cover the group, so a definition added without a device fails loudly
+-- instead of vanishing.
 function M.rack(model)
   local rack = model.rack
   if type(rack) ~= "table" or type(rack.group) ~= "string" or type(rack.devices) ~= "table" then
     error("prism describe returned no rack", 0)
   end
-  local rows, singles, header = {}, {}, nil
+  local rows, singles, header, chain = {}, {}, nil, nil
   for _, param in ipairs(model.params) do
     if param.ui.control ~= "none" and param.ui.group == rack.group then
       if param.ui.state ~= nil then
@@ -372,6 +375,9 @@ function M.rack(model)
       elseif param.ui.header == true then
         if header ~= nil then error("section " .. rack.group .. " has two header toggles") end
         header = param
+      elseif param.ui.control == "chain" then
+        if chain ~= nil then error("section " .. rack.group .. " has two chains", 0) end
+        chain = param
       else
         singles[param.key] = param
       end
@@ -394,12 +400,16 @@ function M.rack(model)
     claimedKeys[key] = true
     return param
   end
-  for _, device in ipairs(rack.devices) do
+  local function readCard(device)
     local id = tostring(device.device)
     if M.familyColors[device.family] == nil then
       error("device " .. id .. " has unknown family " .. tostring(device.family))
     end
-    local card = { device = id, label = device.label, family = device.family, rows = {}, shared = {}, interactions = device.interactions or {} }
+    local card = {
+      device = id, label = device.label, family = device.family, scope = device.scope,
+      optic = device.optic, site = device.site, index = device.index,
+      rows = {}, shared = {}, interactions = device.interactions or {},
+    }
     card.mix = takeRow(device.mix, id)
     local mixWhen = card.mix.focused.ui.when
     if mixWhen ~= nil and mixWhen.otherwise == "hidden" then
@@ -413,7 +423,13 @@ function M.rack(model)
         or error("device " .. id .. " requires unknown device " .. tostring(device.requires))
     end
     byId[id] = card
-    cards[#cards + 1] = card
+    return card
+  end
+  local unplaced, all = {}, {}
+  for index, device in ipairs(rack.devices) do cards[index] = readCard(device) end
+  for index, device in ipairs(rack.unplaced or {}) do unplaced[index] = readCard(device) end
+  for _, list in ipairs({ cards, unplaced }) do
+    for _, card in ipairs(list) do all[#all + 1] = card end
   end
   for label in pairs(rows) do
     if not claimedRows[label] then error("row " .. label .. " belongs to no device") end
@@ -421,14 +437,14 @@ function M.rack(model)
   for key in pairs(singles) do
     if not claimedKeys[key] then error("parameter " .. key .. " belongs to no device") end
   end
-  for _, card in ipairs(cards) do
+  for _, card in ipairs(all) do
     for _, interaction in ipairs(card.interactions) do
       if interaction.kind == "attenuates" and byId[interaction.device] == nil then
         error("device " .. card.device .. " names unknown device " .. tostring(interaction.device))
       end
     end
   end
-  local result = { group = rack.group, header = header, cards = cards, byId = byId }
+  local result = { group = rack.group, header = header, chain = chain, cards = cards, unplaced = unplaced, all = all, byId = byId }
   M.rackState(result)
   return result
 end
@@ -437,11 +453,11 @@ end
 -- bypassed requirement, or attenuated by a bypassed source. The structure holds
 -- the param tables, so a render recomputes this after every optimistic write.
 function M.rackState(rack)
-  for _, card in ipairs(rack.cards) do
+  for _, card in ipairs(rack.all) do
     card.bypassed = card.bypass.value == true
     card.silenced = card.requires ~= nil and card.requires.bypass.value == true
   end
-  for _, card in ipairs(rack.cards) do
+  for _, card in ipairs(rack.all) do
     card.attenuatedBy = {}
     for _, interaction in ipairs(card.interactions) do
       local source = rack.byId[interaction.device]
@@ -466,10 +482,28 @@ end
 function M.rackParams(rack)
   local list = {}
   if rack.header then list[#list + 1] = rack.header end
-  for _, card in ipairs(rack.cards) do
+  for _, card in ipairs(rack.all) do
     for _, param in ipairs(M.cardParams(card)) do list[#list + 1] = param end
   end
+  if rack.chain then list[#list + 1] = rack.chain end
   return list
+end
+
+-- Where the order comes from, or nil while the definition's own default shows.
+-- After an optimistic unset the chain still names scratch, its layer before the
+-- write, until describe answers: nothing is claimed for that moment.
+function M.orderLabel(chain)
+  if chain.edited then return "Order edited" end
+  if chain.layer == "default" or chain.layer == "scratch" then return nil end
+  return "Order from " .. chain.layer
+end
+
+-- What being in no chain means for a device.
+function M.unplacedText(card)
+  if card.optic == "tint" then
+    return "Not applied to the transmitted colour; still colours ring, aurora and reflection"
+  end
+  return "Not in the chain: no effect"
 end
 
 function M.pairsOf(params)

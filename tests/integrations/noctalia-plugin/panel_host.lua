@@ -57,12 +57,13 @@ end
 -- recorded callback runs that tick too; rawDescribed is the callback alone.
 local answered
 function host.describeThenTick(callback)
-  host.rawDescribed = function(result)
+  local function answer(result)
     answered = result.stdout
     callback(result)
   end
+  host.rawDescribed = answer
   return function(result)
-    host.rawDescribed(result)
+    answer(result)
     if host.frameTick then onFrameTick(16) end
   end
 end

@@ -1,0 +1,54 @@
+#!/usr/bin/env node
+// Switches this host to the prism revision checked out here and the niri-material
+// build that goes with it, or back. Run it from a text console: restarting the
+// compositor ends every terminal inside it.
+import path from 'node:path';
+import { createInterface } from 'node:readline/promises';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { SETTINGS, switchRenderer } from '../integrations/niri/switch.js';
+import { diagnose } from '../src/sink.js';
+
+const USAGE = `usage: switch-renderer <check|run|resume|rollback> --keep <dir>
+check and run also take:
+  --role lead|follower         the lead merges and reverts main
+  --package <file>             the niri-material package to install
+  --previous-package <file>    the one installed now
+  --niri <file>                the new package's niri, to validate with before it is installed
+  --build <sha>                the short commit niri --version prints
+  --revision <sha>             the reviewed prism revision, checked out here
+  --base <sha>                 where main must be
+  --previous-defs <dir>        the defs directory of that main`;
+
+const print = (line) => process.stdout.write(`${line}\n`);
+
+async function ask(question, answers) {
+  const console = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const gone = new Promise((_, reject) => {
+      console.once('close', () => reject(new Error('the console closed before an answer')));
+    });
+    for (;;) {
+      const answer = await Promise.race([console.question(`\n${question}\n[${answers.join(' / ')}] `), gone]);
+      if (answers.includes(answer.trim())) return answer.trim();
+    }
+  } finally {
+    console.close();
+  }
+}
+
+try {
+  const { values: { keep, ...settings }, positionals: [command, ...extra] } = parseArgs({
+    allowPositionals: true,
+    options: Object.fromEntries(['keep', ...SETTINGS].map((name) => [name, { type: 'string' }])),
+  });
+  if (!['check', 'run', 'resume', 'rollback'].includes(command) || extra.length || !keep) throw new Error(USAGE);
+  if (['resume', 'rollback'].includes(command) && Object.keys(settings).length) {
+    throw new Error(`${command} reads its settings from --keep`);
+  }
+  const checkout = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+  await switchRenderer({ command, keep: path.resolve(keep), settings, checkout, io: { ask, print } });
+} catch (error) {
+  process.stderr.write(`${diagnose(error)}\n`);
+  process.exitCode = 1;
+}

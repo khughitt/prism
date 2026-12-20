@@ -27,6 +27,16 @@ test('parseCliValue rejects garbage loudly', () => {
   assert.throws(() => parseCliValue(def({ type: 'list' }), '{"a":1}'));
 });
 
+test('a chain parses as JSON and validates against its grammar, naming the key', () => {
+  const chain = def({ key: 'glass.chain', type: 'chain', chain: {
+    sites: ['film'], slots: new Map([['noise', { optic: 'noise', placements: ['film'] }]]),
+  } });
+  assert.deepEqual(parseCliValue(chain, '{"film":["noise"]}'), { film: ['noise'] });
+  assert.throws(() => parseCliValue(chain, '{nope'), /glass\.chain: cannot parse "\{nope" as chain/);
+  assert.doesNotThrow(() => validateValue(chain, { film: [] }));
+  assert.throws(() => validateValue(chain, { film: ['tint'] }), /glass\.chain: film: unknown device tint/);
+});
+
 test('validateValue enforces range, type, and list element type', () => {
   assert.throws(() => validateValue(def(), 1.5), /k\.k/);
   assert.throws(() => validateValue(def({ type: 'bool' }), 'true'));

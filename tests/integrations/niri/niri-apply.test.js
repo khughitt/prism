@@ -59,6 +59,11 @@ if [ "$1" = validate ]; then
     printf '%s\\n' "$NIRI_FAKE_DIAGNOSTIC" >&2
     exit 1
   fi
+  # The probe's own config passes and the composed one does not.
+  if [ -n "$NIRI_FAKE_COMPOSED_FAILS" ] && [ "$2" != -c ]; then
+    printf '%s\\n' "$NIRI_FAKE_DIAGNOSTIC" >&2
+    exit 1
+  fi
   # A build that knows the material node but not one property: it refuses only
   # the configs that carry the pattern, exactly as an outdated package does.
   if [ -n "$NIRI_FAKE_REJECT_PATTERN" ] && grep -q "$NIRI_FAKE_REJECT_PATTERN" "$3"; then
@@ -80,9 +85,10 @@ exit 0
   const target = path.join(state, 'generated', 'prism.kdl');
   const report = path.join(state, 'effective', 'niri.json');
   const invoke = (binary, args, extra) => {
+    // No NIRI_SOCKET: the deferred-reload path must look like a cold start.
     const env = {
-      ...process.env,
       PATH: `${bin}:${process.env.PATH}`,
+      HOME: dir,
       PRISM_STATE_DIR: state,
       PRISM_CONFIG_DIR: path.join(dir, 'config'),
       PRISM_INTEGRATIONS_DIR: integrations,
@@ -90,12 +96,11 @@ exit 0
       NIRI_FAKE_DIAGNOSTIC: DIAGNOSTIC,
       ...extra,
     };
-    delete env.NIRI_SOCKET;   // the deferred-reload path must look like a cold start
     return spawnSync(binary, args, { encoding: 'utf8', env });
   };
 
   const run = (extra = {}) => invoke(applyBin, [resolvedFile], extra);
-  const runCli = (extra = {}) => invoke(prismBin, ['apply', 'niri'], extra);
+  const runCli = (extra = {}, args = ['apply', 'niri']) => invoke(prismBin, args, extra);
 
   const calls = () => (fs.existsSync(log)
     ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean)
@@ -237,7 +242,7 @@ test('probe-material names niri-material and what is installed', (t) => {
 // type= prism emits on noise. A probe of a minimal block says yes and apply then
 // fails, so the probe is the fragment the sink writes, rendered from the same code.
 for (const property of ['type=', 'iridescence', 'aurora', 'bevel-profile', 'reflection', 'edge-highlight', 'accent-tint',
-  'key-light-accent', 'key-light-intensity']) test(`probe-material rejects a build too old for ${property}`, (t) => {
+  'key-light-accent', 'key-light-intensity', 'transmit']) test(`probe-material rejects a build too old for ${property}`, (t) => {
   const { dir } = fixture(t);
   const probe = fileURLToPath(new URL('../../../integrations/niri/probe-material', import.meta.url));
 
@@ -253,6 +258,17 @@ for (const property of ['type=', 'iridescence', 'aurora', 'bevel-profile', 'refl
     'this niri does not accept the config prism emits (installed: niri 26.04 (fake))',
     `niri: error: unknown property '${property}'`,
   ]);
+});
+
+test('an old niri is reported with the build that fixes it', (t) => {
+  const { dir, runCli } = fixture(t);
+  const config = path.join(dir, 'config');
+  fs.mkdirSync(config, { recursive: true });
+  fs.writeFileSync(path.join(config, 'values.yaml'),
+    'glass.tintSource: manual\nglass.ring.colorSource: manual\nshell.remap: false\n');
+  const result = runCli({ NIRI_FAKE_REJECT_PATTERN: 'transmit' }, ['doctor']);
+  assert.match(result.stdout + result.stderr,
+    /install or update niri-material to a build with glass chain blocks; this niri does not accept the config prism emits/);
 });
 
 test('probe-material succeeds against a niri that accepts the node', (t) => {
@@ -666,15 +682,66 @@ test('light mode omits the rule, prints the notice, and prism records it', (t) =
   assert.deepEqual(status.niri.notes, ['shell remap off: Noctalia is in light mode']);
 });
 
-test("niri's shell remap rejection carries prism's way out; other rejections do not", (t) => {
-  const remap = 'Error: surface-remap: material "terminal-glass" transmits 0.128 in its most open channel; the shell match supports dark glass up to 0.01';
-  for (const [diagnostic, hinted] of [[remap, true], [DIAGNOSTIC, false]]) {
+// What niri's face check says of each glass the remap cannot follow, and the way
+// out prism adds. The reasons are the renderer's; niri-render.test.js drives a
+// real build through each one.
+const OFF = "or turn the shell remap off with 'prism set shell.remap false'";
+const DARKEN = 'darken the glass (a darker attenuation color, more thickness or less attenuation distance), '
+  + `set aurora and iridescence to 0, ${OFF}`;
+const refusal = (reason) => `Error: surface-remap: material "terminal-glass" ${reason}`;
+const REFUSALS = [
+  ['transmits 0.128 in its most open channel; the shell match supports dark glass up to 0.01', DARKEN],
+  ['sets aurora 0.5, which the shell match does not follow', DARKEN],
+  ['sets iridescence 0.5, which the shell match does not follow', DARKEN],
+  ['leaves tint out of transmit', `put tint back in the transmit chain, ${OFF}`],
+  ['has saturation after tint', `move saturation ahead of tint, ${OFF}`],
+  ['has noise after tint', `move the noise layer ahead of tint or set it to 0, ${OFF}`],
+  ['has a reason prism does not know yet', OFF.replace(/^or /, '')],
+];
+
+test("each shell remap refusal carries prism's way out of it; other rejections carry none", (t) => {
+  for (const [reason, remedy] of REFUSALS) {
     const { run } = fixture(t);
-    const result = run({ NIRI_FAKE_VALIDATE_FAILS: '1', NIRI_FAKE_DIAGNOSTIC: diagnostic });
+    const result = run({ NIRI_FAKE_VALIDATE_FAILS: '1', NIRI_FAKE_DIAGNOSTIC: refusal(reason) });
     assert.notEqual(result.status, 0);
-    assert.ok(result.stderr.includes(diagnostic), result.stderr);
-    assert.equal(/prism set shell\.remap false/.test(result.stderr), hinted, result.stderr);
+    assert.ok(result.stderr.includes(refusal(reason)), 'niri\'s own words stay');
+    assert.ok(result.stderr.trim().endsWith(`prism: niri rejected the shell remap for this glass — ${remedy}`), result.stderr);
   }
+  const { run } = fixture(t);
+  const other = run({ NIRI_FAKE_VALIDATE_FAILS: '1' });
+  assert.ok(other.stderr.includes(DIAGNOSTIC));
+  assert.doesNotMatch(other.stderr, /shell remap/);
+});
+
+test('a refusal niri wrapped over several lines still finds its remedy', (t) => {
+  const { run } = fixture(t);
+  const wrapped = '  × surface-remap: material "terminal-glass" leaves tint\n  │ out of\n  │ transmit';
+  const result = run({ NIRI_FAKE_VALIDATE_FAILS: '1', NIRI_FAKE_DIAGNOSTIC: wrapped });
+  assert.match(result.stderr, /put tint back in the transmit chain/);
+});
+
+test('a chain the remap refuses is recorded with its remedy, and the next accepted one installs', (t) => {
+  const { dir, state, target, runCli, calls } = fixture(t);
+  const colors = path.join(dir, 'colors.json');
+  fs.writeFileSync(colors, JSON.stringify({ primary: '#a1b2c3', ...DARK_FAMILY }));
+  const set = (chain, extra = {}) => runCli({ PRISM_NOCTALIA_COLORS: colors, ...extra },
+    ['set', 'glass.chain', JSON.stringify(chain)]);
+  assert.equal(set({ source: [], transmit: ['saturation', 'noise', 'tint'], film: [] }).status, 0);
+  const accepted = fs.readFileSync(target, 'utf8');
+  const before = calls().length;
+
+  const refused = set({ source: [], transmit: ['saturation'], film: [] },
+    { NIRI_FAKE_COMPOSED_FAILS: '1', NIRI_FAKE_DIAGNOSTIC: refusal('leaves tint out of transmit') });
+  assert.notEqual(refused.status, 0);
+  assert.equal(fs.readFileSync(target, 'utf8'), accepted, 'the installed config is untouched');
+  assert.deepEqual(calls().slice(before), ['validate', 'validate'], 'the probe and the config, and no reload');
+  const status = () => JSON.parse(fs.readFileSync(path.join(state, 'sink-status.json'), 'utf8')).niri;
+  assert.equal(status().ok, false);
+  assert.match(status().error, /put tint back in the transmit chain/);
+
+  assert.equal(set({ source: [], transmit: ['tint', 'saturation'], film: [] }).status, 0);
+  assert.equal(status().ok, true);
+  assert.match(fs.readFileSync(target, 'utf8'), /transmit \{\n            tint\n            saturation /);
 });
 
 test('with palette tint and the remap both on, a missing family field names both ways out', (t) => {

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { loadDefs } from '../src/defs.js';
+import { defsDir } from '../src/paths.js';
 import { planReset, visibleGroups } from '../src/reset.js';
 
 const YAML = `
@@ -115,4 +116,21 @@ test('a neutral value the fold beneath already supplies is removed from scratch,
   const out = plan({ group: 'Glass', held, effective: { 'a.lip': 9 }, beneath: { 'a.lip': 0 } });
   assert.deepEqual(out.values, {}, 'beneath is already neutral, so the edit goes');
   assert.deepEqual(out.changedKeys, ['a.lip']);
+});
+
+test('the chain is reverted with the rack and left alone by neutral and symmetric', () => {
+  const shipped = loadDefs(defsDir());
+  const defaults = Object.fromEntries([...shipped].map(([key, def]) => [key, def.default]));
+  const chain = { source: ['noise'], transmit: ['tint'], film: [] };
+  const held = { 'glass.chain': chain };
+  const run = (mode, group) => planReset({
+    defs: shipped, mode, group, held, effective: { ...defaults, ...held }, beneath: defaults,
+  });
+  for (const group of ['Focus', null]) {
+    const out = run('revert', group);
+    assert.equal('glass.chain' in out.values, false);
+    assert.deepEqual(out.changedKeys, ['glass.chain']);
+    assert.deepEqual(run('neutral', group).values['glass.chain'], chain);
+    assert.deepEqual(run('symmetric', group).values['glass.chain'], chain);
+  }
 });

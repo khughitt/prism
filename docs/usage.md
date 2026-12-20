@@ -66,6 +66,18 @@ prism set glass.roughness 0.2
 prism reset revert
 ```
 
+`glass.chain` holds the order of the colour devices as one JSON object, so set all
+three lists together. This tints before saturating and lays noise over the glass:
+
+```sh
+prism set glass.chain '{"source":[],"transmit":["tint","saturation"],"film":["noise"]}'
+prism unset glass.chain
+```
+
+With the shell remap on, niri refuses some orders, this one included unless
+saturation is 1 and noise 0; the error names the remedy. Placement rules are in
+[definitions](definitions.md#direction-and-limits).
+
 Set writes pending scratch and applies it immediately. Keep in look saves into
 the active profile (`commit profile`) or Default (`commit base`). A loaded named
 profile blocks commit base: select Default first. Keep for wallpaper uses
@@ -137,3 +149,27 @@ retired values take the new default; an existing replacement key wins. Run
 `prism apply` afterwards. Restore config-relative originals into config and
 `state/active.json` back into state to undo it; never copy the whole backup
 directory into config.
+
+### Going back to an earlier revision
+
+An earlier Prism fails on any stored key or value its definitions do not accept,
+and Save As writes every parameter, so one new profile is enough to stop it. Before
+checking out the earlier revision, run the newer checkout's script with the
+earlier revision's definitions:
+
+```sh
+mkdir -p ../prism-before
+git archive <earlier-revision> defs | tar -x -C ../prism-before
+scripts/downgrade ../prism-before/defs
+```
+
+It removes the refused entries from Default, every look and pair, and the pending
+edits, and leaves every accepted entry alone. Before the first write it copies the
+originals to a new directory under `migrations/` in the state directory and lists
+each removed entry there in `removed.json` with its layer and value. A second run
+finds nothing to remove. Adjustments return by restoring the originals, as above,
+once the newer revision is back.
+
+`integrations/niri/stage <out.kdl>` writes the fragment a checkout would apply for
+the current look to a file, without validating it, touching the live include or
+asking niri to reload.

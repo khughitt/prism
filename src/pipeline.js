@@ -5,7 +5,7 @@ import path from 'node:path';
 // resources/materials/pipeline.json. This module checks the copy's version
 // and shape at load; freshness against the checkout is the contract test's
 // job; see docs/definitions.md for the schema lifecycle.
-export const VERSION = 1;
+export const VERSION = 2;
 export const CARRIERS = ['texture', 'normal', 'linear', 'light', 'encoded'];
 export const LAWS = ['sequence', 'sum', 'product', 'coupled'];
 export const COVERAGES = ['backdrop', 'glass', 'window'];
@@ -28,6 +28,42 @@ const nonEmptyList = (field, value) => {
 export function loadPipeline(dir) {
   const file = path.join(dir, 'rack', 'pipeline.json');
   return validatePipeline(JSON.parse(fs.readFileSync(file, 'utf8')));
+}
+
+// A colour device: one stage record at its canonical site, the orderable sites
+// it may be moved to, and how many of it one glass may hold.
+function checkPlacements(where, stage, sites, siteIndex) {
+  nonEmptyList(`${where}: placements`, stage.placements);
+  const seen = new Set();
+  for (const id of stage.placements) {
+    if (!siteIndex.has(id)) fail(`${where}: unknown placement ${id}`);
+    if (!sites[siteIndex.get(id)].orderable) fail(`${where}: placement ${id} is not orderable`);
+    if (seen.has(id)) fail(`${where}: placement ${id} is listed twice`);
+    seen.add(id);
+  }
+  if (!seen.has(stage.site)) fail(`${where}: placements must include its own site ${stage.site}`);
+  if (!Number.isInteger(stage.instances) || stage.instances < 1) fail(`${where}: instances must be a positive integer`);
+  if (stage.optic?.name !== stage.id) fail(`${where}: a placed stage's optic must carry its id`);
+}
+
+// The renderer's own default order. Prism's default is glass.chain's, so this
+// is only checked for shape.
+function checkChains(schema, stageById) {
+  const { chains } = schema;
+  if (typeof chains !== 'object' || chains === null || Array.isArray(chains)) {
+    fail('chains must map each orderable site to a list');
+  }
+  const orderable = schema.sites.filter((site) => site.orderable).map((site) => site.id);
+  const named = Object.keys(chains);
+  if (named.length !== orderable.length || orderable.some((id) => !Object.hasOwn(chains, id))) {
+    fail(`chains must name exactly the orderable sites ${orderable.join(', ')}`);
+  }
+  for (const site of orderable) {
+    strings(`chain ${site}`, 'devices', chains[site]);
+    for (const id of chains[site]) {
+      if (!stageById.get(id)?.placements?.includes(site)) fail(`chain ${site}: ${id} may not sit there`);
+    }
+  }
 }
 
 export function validatePipeline(schema) {
@@ -71,12 +107,14 @@ export function validatePipeline(schema) {
       if (typeof stage.optic?.name !== 'string' || typeof stage.optic?.hook !== 'string') fail(`${where}: optic needs name and hook`);
       oneOf(where, 'optic.program', stage.optic.program, PROGRAMS);
     }
-    if (stage.selector !== undefined) {
-      if (typeof stage.selector?.param !== 'string' || typeof stage.selector?.variant !== 'string') fail(`${where}: selector needs param and variant`);
-    }
+    if (stage.selector !== undefined) fail(`${where}: selector is gone; a colour device names its placements`);
+    if (stage.placements !== undefined) checkPlacements(where, stage, schema.sites, siteIndex);
+    else if (stage.instances !== undefined) fail(`${where}: instances needs placements`);
     stageById.set(stage.id, stage);
     stageIndex.set(stage.id, i);
   });
+
+  checkChains(schema, stageById);
 
   for (const edge of schema.interactions) {
     const where = `interaction ${edge?.kind} ${edge?.from} -> ${edge?.on}`;

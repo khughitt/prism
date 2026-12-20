@@ -4,12 +4,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { effectivePath, generatedPath } from '../../src/paths.js';
 import { sinkMain } from '../../src/sink.js';
-import { renderNiriFragment, shellRemap, shellRemapWanted, sourceColors } from './render.js';
-import { noctaliaColorsPath, readNoctaliaPalette, REMEDIES } from './palette.js';
-
-const REMAP_REJECTED = "prism: niri rejected the shell remap for this glass — darken the glass "
-  + "(a darker attenuation color, more thickness or less attenuation distance), set aurora and "
-  + "iridescence to 0, or turn the shell remap off with 'prism set shell.remap false'";
+import { composeFragment } from './compose.js';
+import { remapRemedy } from './remedies.js';
 
 sinkMain(() => {
   const resolved = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
@@ -23,34 +19,7 @@ sinkMain(() => {
     if (error.code !== 'ENOENT') throw error;
   }
 
-  // Load only the colors needed by enabled, non-bypassed consumers.
-  const params = resolved.params;
-  const enabled = params['glass.enabled'] === true;
-  const tint = enabled && params['glass.tintSource'] === 'noctalia'
-    && params['glass.bypass.tint'] !== true;
-  const ring = enabled && params['glass.ring.colorSource'] === 'noctalia';
-  const remap = shellRemapWanted(params);
-  const fields = [...new Set([
-    ...(tint || remap ? ['surface'] : []),
-    ...(ring || (tint && params['glass.tintAccentMix'] > 0) ? ['primary'] : []),
-    ...(remap ? ['surface_container', 'outline_variant'] : []),
-  ])];
-  const sources = {};
-  if (fields.length) {
-    const file = noctaliaColorsPath();
-    const consumer = tint && remap ? 'tintRemap' : tint ? 'tint' : remap ? 'remap' : 'ring';
-    const palette = readNoctaliaPalette(file, fields, consumer);
-    if ((tint || remap) && palette === null) {
-      throw new Error(`${file}: palette missing — ${REMEDIES[consumer]}`);
-    }
-    sources.noctaliaAccent = palette?.primary ?? null;
-    sources.noctaliaSurface = palette?.surface;
-    if (remap) sources.noctaliaFamily = palette;
-  }
-
-  const kdl = renderNiriFragment(resolved, sources);
-  const report = sourceColors(params, sources);
-  const notices = [shellRemap(params, sources)?.off].filter(Boolean);
+  const { kdl, report, notices } = composeFragment(resolved);
 
   // The report travels with the KDL: written beside it, published only once
   // niri accepts the KDL, and abandoned with it. niri runs this KDL after the
@@ -79,10 +48,10 @@ sinkMain(() => {
     execFileSync('niri', ['validate'], { stdio: 'pipe' });
   } catch (error) {
     rollback();
-    // niri names what it rejected in the shell remap, never prism's way out.
     const said = String(error?.stderr ?? '');
-    if (said.includes('surface-remap:')) {
-      throw new Error(`${said.trim()}\n${REMAP_REJECTED}`);
+    const remedy = remapRemedy(said);
+    if (remedy !== null) {
+      throw new Error(`${said.trim()}\nprism: niri rejected the shell remap for this glass — ${remedy}`);
     }
     throw error;
   }

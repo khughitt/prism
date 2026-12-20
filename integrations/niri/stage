@@ -1,0 +1,24 @@
+#!/usr/bin/env node
+// Writes the fragment this checkout would apply for the live look to a path of
+// the caller's choosing. Nothing is validated, published or reloaded, so a
+// candidate can be checked while another revision is live.
+import fs from 'node:fs';
+import { loadDefs } from '../../src/defs.js';
+import { loadStore } from '../../src/layers.js';
+import { withLock } from '../../src/lock.js';
+import { defsDir, lockPath } from '../../src/paths.js';
+import { diagnose } from '../../src/sink.js';
+import { composeFragment } from './compose.js';
+
+try {
+  const args = process.argv.slice(2);
+  if (args.length !== 1) throw new Error('usage: stage <out.kdl>');
+  const defs = loadDefs(defsDir());
+  const { params } = await withLock(lockPath(), async () => loadStore(defs));
+  const { kdl, notices } = composeFragment({ params });
+  fs.writeFileSync(args[0], kdl);
+  for (const notice of notices) process.stdout.write(`${notice}\n`);
+} catch (error) {
+  process.stderr.write(`${diagnose(error)}\n`);
+  process.exitCode = 1;
+}

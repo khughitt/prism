@@ -27,7 +27,7 @@ function describeText(store, rack) {
 export async function describe(_inv, { print, json }) {
   const { defs, manifests } = load();
   const store = await snapshot(defs);
-  const rack = loadRack(defsDir(), defs, { dry: loadDry(integrationsDir()), nodes: nodeMap(manifests) });
+  const rack = loadRack(defsDir(), defs, { dry: loadDry(integrationsDir()), nodes: nodeMap(manifests), chain: store.params['glass.chain'] });
   const effective = readEffective(defs);
   if (!json) {
     print(describeText(store, rack));

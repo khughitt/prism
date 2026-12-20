@@ -40,24 +40,25 @@ function defsFrom(yamlText) {
 const defs = defsFrom(DEFS);
 
 // A two-site schema on real site ids (familyOf knows only those): `one`,
-// `two`, and `three` are devices at behind, a sequence site; `four` owns gap
+// `two`, and `three` are devices at taps, a fixed site; `four` owns gap
 // at within and is a shared stage (g.gap is in group G, so no device can
 // carry it).
 const SCHEMA = () => validatePipeline({
-  version: 1,
+  version: 2,
   sites: [
-    { id: 'behind', carrier: 'linear', law: 'sequence', orderable: false, coverage: 'glass', cost: 'fragment' },
+    { id: 'taps', carrier: 'linear', law: 'coupled', orderable: false, coverage: 'glass', cost: 'fragment' },
     { id: 'within', carrier: 'light', law: 'sum', orderable: false, coverage: 'glass', cost: 'fragment' },
   ],
   stages: [
-    { id: 'one', site: 'behind', scope: 'material', owns: ['blur', 'kind'], reads: ['blur', 'kind'], responses: [], animated: false },
-    { id: 'two', site: 'behind', scope: 'material', owns: ['depth', 'amount='], reads: ['depth', 'amount=', 'blur'], responses: [], animated: false },
-    { id: 'three', site: 'behind', scope: 'material', owns: ['gain'], reads: ['gain'], responses: [], animated: false },
+    { id: 'one', site: 'taps', scope: 'material', owns: ['blur', 'kind'], reads: ['blur', 'kind'], responses: [], animated: false },
+    { id: 'two', site: 'taps', scope: 'material', owns: ['depth', 'amount='], reads: ['depth', 'amount=', 'blur'], responses: [], animated: false },
+    { id: 'three', site: 'taps', scope: 'material', owns: ['gain'], reads: ['gain'], responses: [], animated: false },
     { id: 'four', site: 'within', scope: 'output', owns: ['gap'], reads: ['gap'], responses: [], animated: false },
   ],
   interactions: [
     { kind: 'attenuates', from: 'one', on: 'two', why: 'blur scales depth [expose]' },
   ],
+  chains: {},
 });
 const NODES = new Map([
   ['r.blur', 'blur'], ['r.inactive.blur', 'blur'], ['r.depth', 'depth'], ['r.inactive.depth', 'depth'],
@@ -75,11 +76,14 @@ const complete = () => ({ group: 'R', shared: ['four'], devices: [
   { device: 'three', label: 'Three', stage: 'three', mix: 'Gain', rows: [], shared: [], bypass: 'r.bypass.three' },
 ] });
 
+// The order the shipped definition starts from.
+const DEFAULT = { source: [], transmit: ['saturation', 'noise', 'tint'], film: [] };
+
 test('a complete rack validates and comes back resolved', () => {
-  const rack = validateRack(complete(), defs, SCHEMA(), DRY, NODES);
+  const rack = validateRack(complete(), defs, SCHEMA(), { dry: DRY, nodes: NODES, chain: {} });
   assert.deepEqual(rack.shared, ['four']);
   const [one, two, three] = rack.devices;
-  assert.deepEqual([one.site, one.scope, one.family], ['behind', 'material', 'transmission']);
+  assert.deepEqual([one.site, one.scope, one.family], ['taps', 'material', 'transmission']);
   assert.equal(Object.hasOwn(one, 'requires'), false);
   assert.deepEqual(one.interactions, []);
   assert.equal(two.requires, 'one');
@@ -94,7 +98,7 @@ test('a complete rack validates and comes back resolved', () => {
 test('the shipped rack loads against the shipped defs, schema, and dry file', () => {
   const shippedDefs = loadDefs(defsDir());
   const rack = loadRack(defsDir(), shippedDefs, {
-    dry: loadDry(integrationsDir()), nodes: nodeMap(loadManifests(integrationsDir(), shippedDefs)),
+    dry: loadDry(integrationsDir()), nodes: nodeMap(loadManifests(integrationsDir(), shippedDefs)), chain: DEFAULT,
   });
   assert.equal(rack.group, 'Focus');
   assert.deepEqual(rack.shared, ['slab', 'ripple', 'ring', 'glint']);
@@ -116,32 +120,74 @@ test('the shipped rack loads against the shipped defs, schema, and dry file', ()
   assert.equal(rack.devices.some((d) => 'category' in d), false);
 });
 
-test('the drift case: a vendored schema that swaps the two behind optics fails the shipped rack load naming both devices', () => {
-  // The spec's acceptance (Section 6): the shipped devices.yaml against the
-  // shipped pipeline.json with saturation and noise swapped, as a regenerated
-  // schema from a renderer whose ORDER moved them would read.
+const shippedRack = (chain, schema = loadPipeline(defsDir())) => {
   const shippedDefs = loadDefs(defsDir());
-  const schema = JSON.parse(fs.readFileSync(path.join(defsDir(), 'rack', 'pipeline.json'), 'utf8'));
-  const at = (id) => schema.stages.findIndex((s) => s.id === id);
-  const [saturation, noise] = [at('saturation'), at('noise')];
-  assert.ok(saturation !== -1 && noise !== -1 && saturation < noise, 'the shipped schema orders saturation before noise');
-  [schema.stages[saturation], schema.stages[noise]] = [schema.stages[noise], schema.stages[saturation]];
-  const swapped = validatePipeline(schema);
   const rack = parse(fs.readFileSync(path.join(defsDir(), 'rack', 'devices.yaml'), 'utf8'));
-  const dry = loadDry(integrationsDir());
-  const nodes = nodeMap(loadManifests(integrationsDir(), shippedDefs));
-  assert.throws(() => validateRack(rack, shippedDefs, swapped, dry, nodes),
-    /device noise: out of stage order; stage noise precedes stage saturation in the schema/);
-  // The same inputs against the shipped schema still load: the swap is the whole difference.
-  assert.doesNotThrow(() => validateRack(rack, shippedDefs, loadPipeline(defsDir()), dry, nodes));
+  return validateRack(rack, shippedDefs, schema,
+    { dry: loadDry(integrationsDir()), nodes: nodeMap(loadManifests(integrationsDir(), shippedDefs)), chain });
+};
+
+test('the cards follow the chain: each movable device sits where the chain puts it', () => {
+  const names = (list) => list.map((d) => d.device);
+  const rack = shippedRack(DEFAULT);
+  assert.deepEqual(names(rack.devices), ['backdrop', 'distortion', 'refraction', 'fringing', 'directionalBlur',
+    'saturation', 'noise', 'tint', 'aurora', 'reflection', 'edgeHighlight', 'iridescence']);
+  assert.deepEqual(rack.devices.filter((d) => d.movable).map((d) => [d.device, d.optic, d.site, d.index]),
+    [['saturation', 'saturation', 'transmit', 0], ['noise', 'noise', 'transmit', 1], ['tint', 'tint', 'transmit', 2]]);
+  assert.deepEqual(rack.devices.find((d) => d.device === 'noise').placements, ['source', 'transmit', 'film']);
+  assert.equal(Object.hasOwn(rack.devices[0], 'index'), false, 'a fixed device has no place in a chain');
+  assert.deepEqual(rack.unplaced, []);
+
+  const moved = shippedRack({ source: ['noise'], transmit: ['tint'], film: [] });
+  assert.deepEqual(names(moved.devices).slice(0, 2), ['noise', 'backdrop']);
+  assert.deepEqual([moved.devices[0].scope, moved.devices[0].family], ['output', 'source']);
+  assert.deepEqual(names(moved.unplaced), ['saturation']);
+  assert.equal(Object.hasOwn(moved.unplaced[0], 'site'), false);
+  assert.equal(Object.hasOwn(moved.unplaced[0], 'index'), false);
+  assert.equal(moved.unplaced[0].movable, true);
+
+  const film = shippedRack({ source: [], transmit: ['tint', 'saturation'], film: ['noise'] });
+  assert.deepEqual(names(film.devices).slice(5, 7), ['tint', 'saturation']);
+  const last = film.devices.at(-1);
+  assert.deepEqual([last.device, last.family, last.scope, last.index], ['noise', 'post', 'material', 0]);
+
+  const empty = { source: [], transmit: [], film: [] };
+  assert.deepEqual(names(shippedRack(empty).unplaced), ['saturation', 'noise', 'tint']);
+  for (const chain of [DEFAULT, { source: ['noise'], transmit: ['tint'], film: [] }, empty]) {
+    assert.deepEqual(shippedRack(chain).chain, chain, 'the rack carries the value it was built from');
+  }
+});
+
+test('each chain says how many fixed devices precede it and what may sit there', () => {
+  assert.deepEqual(shippedRack(DEFAULT).chains, [
+    { site: 'source', before: 0, accepts: ['noise'], family: 'source', scope: 'output' },
+    { site: 'transmit', before: 5, accepts: ['saturation', 'noise', 'tint'], family: 'transmission', scope: 'material' },
+    { site: 'film', before: 9, accepts: ['noise'], family: 'post', scope: 'material' },
+  ]);
+});
+
+test('a schema that swaps two fixed stages fails the shipped rack load, naming both', () => {
+  // As a regenerated schema from a renderer whose ORDER moved them would read.
+  // The movable stages have no such order: the chain decides it.
+  const schema = JSON.parse(fs.readFileSync(path.join(defsDir(), 'rack', 'pipeline.json'), 'utf8'));
+  const swap = (a, b) => {
+    const copy = structuredClone(schema);
+    const [i, j] = [a, b].map((id) => copy.stages.findIndex((stage) => stage.id === id));
+    [copy.stages[i], copy.stages[j]] = [copy.stages[j], copy.stages[i]];
+    return validatePipeline(copy);
+  };
+  assert.throws(() => shippedRack(DEFAULT, swap('refraction', 'fringing')),
+    /device fringing: out of stage order; stage fringing precedes stage refraction in the schema/);
+  assert.doesNotThrow(() => shippedRack(DEFAULT, swap('saturation', 'noise')));
 });
 
 test('families follow the site', () => {
   assert.equal(familyOf('source'), 'source');
   assert.equal(familyOf('normal'), 'geometry');
-  for (const s of ['taps', 'behind', 'attenuation']) assert.equal(familyOf(s), 'transmission');
+  for (const s of ['taps', 'transmit']) assert.equal(familyOf(s), 'transmission');
   for (const s of ['within', 'specular', 'emissive']) assert.equal(familyOf(s), 'light');
-  assert.equal(familyOf('post'), 'post');
+  assert.equal(familyOf('film'), 'post');
+  for (const s of ['behind', 'attenuation', 'post']) assert.throws(() => familyOf(s), /has no family/);
   assert.throws(() => familyOf('encode'), /site encode has no family; no device may sit there/);
 });
 
@@ -154,11 +200,11 @@ test('loadDefs still loads with the rack directory beside the def files', () => 
 
 test('a row with two parameters of one state is rejected before a device can claim it', () => {
   const doubled = defsFrom(DEFS + `- {key: r.blur2, type: float, range: [0, 1], default: 0, neutral: 0, ui: {group: R, control: slider, step: 0.1, label: Blur again, order: 14, state: focused, row: Blur}, description: d}\n`);
-  assert.throws(() => validateRack(complete(), doubled, SCHEMA(), DRY, NODES), /row Blur in group R has two focused parameters/);
+  assert.throws(() => validateRack(complete(), doubled, SCHEMA(), { dry: DRY, nodes: NODES, chain: {} }), /row Blur in group R has two focused parameters/);
 });
 
 const rackWith = (edit) => { const rack = complete(); edit(rack); return rack; };
-const check = (rack, schema = SCHEMA(), dry = DRY, nodes = NODES) => validateRack(rack, defs, schema, dry, nodes);
+const check = (rack, schema = SCHEMA(), dry = DRY, nodes = NODES) => validateRack(rack, defs, schema, { dry, nodes, chain: {} });
 
 test('the rack file shape is checked before its contents', () => {
   assert.throws(() => check({ shared: [], devices: complete().devices }), /group must be a non-empty string/);
@@ -190,6 +236,25 @@ test('stage must exist, be unique, and keep schema order', () => {
   assert.throws(() => check(rackWith((r) => { r.devices[0].stage = 'ghost'; })), /device one: unknown stage ghost/);
   assert.throws(() => check(rackWith((r) => { r.devices[1].stage = 'one'; })), /device two: stage one already belongs to one/);
   assert.throws(() => check(rackWith((r) => { r.devices.reverse(); })), /device two: out of stage order; stage two precedes stage three in the schema/);
+});
+
+test('a movable device names its optic, a fixed one its stage', () => {
+  const schema = loadPipeline(defsDir());
+  const shipped = loadDefs(defsDir());
+  const load = (edit) => {
+    const rack = parse(fs.readFileSync(path.join(defsDir(), 'rack', 'devices.yaml'), 'utf8'));
+    edit(new Map(rack.devices.map((d) => [d.device, d])));
+    return validateRack(rack, shipped, schema,
+      { dry: loadDry(integrationsDir()), nodes: nodeMap(loadManifests(integrationsDir(), shipped)), chain: DEFAULT });
+  };
+  const noise = load(() => {}).devices.find((d) => d.device === 'noise');
+  assert.deepEqual([noise.optic, noise.stage], ['noise', 'noise']);
+  assert.deepEqual(noise.shared, ['glass.noiseType', 'glass.noiseScale']);
+  assert.throws(() => load((d) => { d.get('noise').optic = 'grain'; }), /device noise: unknown optic grain/);
+  assert.throws(() => load((d) => { d.get('noise').optic = 'refraction'; }), /device noise: unknown optic refraction/);
+  assert.throws(() => load((d) => { d.get('noise').stage = 'noise'; }), /device noise: name one of stage and optic/);
+  assert.throws(() => load((d) => { const n = d.get('noise'); delete n.optic; n.stage = 'noise'; }),
+    /device noise: stage noise is movable; name it with optic/);
 });
 
 test('a device key owned by another stage', () => {
@@ -240,11 +305,11 @@ test('bypass must be a bool toggle without state', () => {
 test('a card keeps its head: ui.when may hide a shared key but never the mix row', () => {
   const gate = ', when: {param: r.kind, in: [a], otherwise: hidden}';
   const hiddenShared = defsFrom(DEFS.replace('label: Amount, order: 9}', `label: Amount, order: 9${gate}}`));
-  assert.doesNotThrow(() => validateRack(complete(), hiddenShared, SCHEMA(), DRY, NODES));
+  assert.doesNotThrow(() => validateRack(complete(), hiddenShared, SCHEMA(), { dry: DRY, nodes: NODES, chain: {} }));
   const hiddenMix = defsFrom(DEFS
     .replace('order: 2, state: focused, row: Blur}', `order: 2, state: focused, row: Blur${gate}}`)
     .replace('order: 3, state: unfocused, row: Blur}', `order: 3, state: unfocused, row: Blur${gate}}`));
-  assert.throws(() => validateRack(complete(), hiddenMix, SCHEMA(), DRY, NODES),
+  assert.throws(() => validateRack(complete(), hiddenMix, SCHEMA(), { dry: DRY, nodes: NODES, chain: {} }),
     /device one: mix row Blur cannot be hidden by ui\.when; a card has no head without it/);
 });
 
@@ -287,9 +352,14 @@ test('the shipped manifest resolves a dry field on an = node', () => {
   const distortion = shipped['glass.bypass.distortion'];
   const dry = { ...shipped, 'glass.bypass.distortion': { ...distortion, fields: { ...distortion.fields, noiseType: 'fine' } } };
   const rack = parse(fs.readFileSync(path.join(defsDir(), 'rack', 'devices.yaml'), 'utf8'));
-  const noise = validateRack(rack, shippedDefs, loadPipeline(defsDir()), dry, nodes).devices.find((d) => d.device === 'noise');
-  assert.equal(noise.requires, 'distortion');
-  assert.deepEqual(noise.interactions, [{ kind: 'requires', device: 'distortion', why: 'the glass.bypass.distortion dry entry writes noise type=', source: 'dry' }]);
+  // Resolving it derives an edge onto noise, which moves, so no order could
+  // promise that distortion comes first.
+  assert.throws(() => validateRack(rack, shippedDefs, loadPipeline(defsDir()), { dry, nodes, chain: DEFAULT }),
+    /device noise: requires distortion, but noise moves with the chain; only fixed devices may require or be required/);
+  const behind = { ...shipped, 'glass.bypass.noise': { ...shipped['glass.bypass.noise'],
+    fields: { ...shipped['glass.bypass.noise'].fields, iridescence: 0 } } };
+  assert.throws(() => validateRack(rack, shippedDefs, loadPipeline(defsDir()), { dry: behind, nodes, chain: DEFAULT }),
+    /device iridescence: requires noise, but noise moves with the chain/);
 });
 
 test('a dry field with no manifest node fails naming the entry and its sink', () => {

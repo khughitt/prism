@@ -17,7 +17,7 @@ desktop acceptance for every host or shell version.
 
 Use [niri-material](https://github.com/khughitt/niri-material), not stock niri.
 The installed build must accept the material properties Prism emits, including
-`accent-tint`, `key-light-accent` and `key-light-intensity`; an older material build
+the `source`, `transmit` and `film` chain blocks, `accent-tint`, `key-light-accent` and `key-light-intensity`; an older material build
 fails the capability probe for every glass apply, regardless of tint source or key
 light. Manual tint cannot repair this incompatibility.
 Run `prism requirements` and `prism doctor` to see the probe's diagnostic.
@@ -42,6 +42,18 @@ With focus split, unfocused optics use their own fixed defaults: changing a focu
 value does not change its twin. The pane frame/motion and noise type are shared,
 so focus changes do not resize the slab. Optical dependencies are in
 [definitions](definitions.md#pipeline-and-structural-interactions).
+
+When a Prism revision and a niri-material build only work together, changing one
+of them alone leaves niri refusing the generated file. `scripts/switch-renderer`
+changes both on one host, or on two that share the checkout: it holds Prism's
+writers off, keeps a copy of the store, validates the new fragment with the new
+binary, installs the package, publishes, waits for you to restart the compositor,
+and only then lets `main` change. It refuses a niri config whose include is not
+the file Prism publishes, and `resume` repeats those checks before it goes on. Run
+it from a worktree of the new revision on a text console, `check` first; without
+arguments it lists its settings. `resume` and `rollback` continue from its
+`--keep` directory, which also holds the way back, so keep that directory and both
+packages until you are content.
 
 Kitty needs `kitty` and `kitten` on PATH. Add this to Kitty configuration:
 
@@ -149,11 +161,20 @@ fields even under `manual` or `familiar` tint; a missing palette fails the apply
 with the refresh hint. Glass off leaves the rule and that need out. Both keys are
 CLI-only: `prism set shell.remap false`.
 
-niri accepts only dark, plain glass for the match: it rejects the rule when the
-glass transmits more than 1% in any channel or sets aurora or iridescence, and the
-apply fails with niri's message and Prism's remedy (see niri-material's
-`docs/materials/shell-remap.md#failures`). Darken the glass, drop that optic, or
-turn `shell.remap` off. In Noctalia's light mode (surface lighter than Oklab L
+niri accepts only dark, plain glass for the match, with a color order it can
+follow. Otherwise it rejects the rule, and the apply fails with niri's message and
+Prism's remedy (see niri-material's `docs/materials/shell-remap.md#failures`).
+Turning `shell.remap` off answers every case:
+
+| niri's reason | Other remedy |
+| --- | --- |
+| Transmits more than 1% in any channel | Darken the glass, or use more depth or less tint distance. |
+| Sets aurora or iridescence | Set it to 0. |
+| Leaves tint out of `transmit` | Put tint back in that chain. |
+| Has saturation other than 1 after tint | Move saturation ahead of tint. |
+| Has noise above 0 after tint, `film` included | Move the noise ahead of tint or set it to 0. |
+
+In Noctalia's light mode (surface lighter than Oklab L
 0.4) Prism leaves the rule out instead of failing, and the apply prints and
 records `shell remap off: Noctalia is in light mode` as a notice (the sink status
 `notes`, and `notes` in `--json` output).

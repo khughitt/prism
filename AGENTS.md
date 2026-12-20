@@ -52,7 +52,7 @@ bash and zsh on PATH.
   with the copy in the niri-material checkout (`NIRI_MATERIAL_DIR`, or the registered
   `material` project), so a schema change on either side alone fails it. Hosted CI
   supplies a separate sparse renderer checkout pinned to
-  [20f2037](https://github.com/khughitt/niri-material/commit/20f20379cf20d529e867443f3c5e6eb7fd728667).
+  [00c2b84](https://github.com/khughitt/niri-material/commit/00c2b840be4eb5ead4525782adb0fe7506b4e32a).
   This compares a fixed renderer revision; update the pin when changing the schema.
   The hosted renderer comparison must execute rather than skip.
   `tests/pipeline-interactions.test.js` fails while the generated block of
@@ -74,6 +74,10 @@ bash and zsh on PATH.
   Departure: the plugin is Luau with no language root, because Noctalia loads it from
   this directory, linked into its plugins directory.
 - `resources/profiles/` — the starter profiles.
+- `scripts/` — maintenance steps run by hand from a checkout, outside the command
+  surface: `downgrade` makes the store readable to an earlier revision,
+  `switch-renderer` moves a host to a prism and niri-material pair that only work
+  together, or back.
 - `tests/` — the node suite mirroring `src/` and `integrations/` (the plugin's Lua
   checks in `tests/integrations/noctalia-plugin/`), with its workers and reporter in
   `tests/support/`.

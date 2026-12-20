@@ -1,6 +1,7 @@
 # The rack: the Focus group as an ordered list of devices, each naming the
 # pipeline stage it controls (defs/rack/pipeline.json, vendored from
-# niri-material). Order, families, and `requires` are derived from the schema
+# niri-material): `stage` for a fixed one, `optic` for a colour device that
+# glass.chain may move. Order, families, and `requires` are derived from the schema
 # and the niri sink's dry file (integrations/niri/dry.yaml); the file carries
 # only presentation. `shared` names stages prism exposes outside the rack.
 # `mix` and `rows` name matrix rows by their ui.row label; `shared` on a device
@@ -47,21 +48,21 @@ devices:
     bypass: glass.bypass.directionalBlur
   - device: saturation
     label: Saturation
-    stage: saturation
+    optic: saturation
     mix: Saturation
     rows: []
     shared: []
     bypass: glass.bypass.saturation
   - device: noise
     label: Noise
-    stage: noise
+    optic: noise
     mix: Noise
     rows: []
-    shared: [glass.noiseType]
+    shared: [glass.noiseType, glass.noiseScale]
     bypass: glass.bypass.noise
   - device: tint
     label: Tint
-    stage: tint
+    optic: tint
     mix: Tint
     rows: [Session hue, Tint distance]
     shared: [glass.tintSource, glass.tintAccentMix]

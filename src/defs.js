@@ -2,10 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { parse } from 'yaml';
+import { chainGrammar } from './chain.js';
+import { loadPipeline } from './pipeline.js';
 import { validateValue } from './values.js';
 
-export const TYPES = ['float', 'int', 'bool', 'color', 'enum', 'string', 'list'];
-export const CONTROLS = ['slider', 'toggle', 'color', 'select', 'none'];
+export const TYPES = ['float', 'int', 'bool', 'color', 'enum', 'string', 'list', 'chain'];
+export const CONTROLS = ['slider', 'toggle', 'color', 'select', 'chain', 'none'];
 export const DISPLAYS = ['raw', 'percent', 'normalized'];
 export const SCALES = ['linear', 'logarithmic', 'power'];
 export const STATES = ['focused', 'unfocused'];
@@ -63,6 +65,7 @@ export function loadDefs(dir) {
       defs.set(def.key, def);
     }
   }
+  attachChains(defs, dir);
   checkSubgroups(defs);
   checkWhens(defs);
   // A replacement is a rename across a release: the old key must be gone
@@ -107,6 +110,10 @@ export function validateDef(def, src) {
   if (def.type === 'enum' && !Array.isArray(def.values)) fail('enum requires values');
   if (def.type === 'list' && def.items !== 'string') fail('list requires items: string');
   if ((def.type === 'list' || def.type === 'string') && def.ui.control !== 'none') fail(`${def.type} must declare control: none`);
+  if (def.type === 'chain') {
+    if (def.ui.control !== 'chain') fail('chain must declare control: chain');
+    if (def.neutralize !== false) fail('chain must declare neutralize: false');
+  } else if (def.ui.control === 'chain') fail('control: chain requires type chain');
   if (numeric && (!(Array.isArray(def.range) && def.range.length === 2)
       || !def.range.every(Number.isFinite) || def.range[0] >= def.range[1])) {
     fail('numeric def requires range with two finite increasing endpoints');
@@ -185,6 +192,21 @@ export function validateDef(def, src) {
     }
     if (declaresNeutralize && def.neutralize !== false) fail('neutralize must be false when present');
     if (declaresNeutral) validateValue(def, def.neutral);
+  }
+}
+
+// A chain's grammar comes from the rack files, so they are read only for a
+// directory that defines a chain. The default is checked here because a chain
+// the renderer refuses would fail every apply, not only an edited one.
+function attachChains(defs, dir) {
+  const chains = [...defs.values()].filter((def) => def.type === 'chain');
+  if (chains.length === 0) return;
+  const rack = parse(fs.readFileSync(path.join(dir, 'rack', 'devices.yaml'), 'utf8'));
+  if (!Array.isArray(rack?.devices)) throw new Error('invalid rack: devices must be a non-empty list');
+  const grammar = chainGrammar(rack.devices, loadPipeline(dir));
+  for (const def of chains) {
+    def.chain = grammar;
+    validateValue(def, def.default);
   }
 }
 
