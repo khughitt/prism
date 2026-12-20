@@ -237,7 +237,7 @@ test('CI supplies the pinned renderer and its guard rejects missing input', (t) 
   const job = Object.values(w.jobs).find((j) => j.env?.NIRI_MATERIAL_DIR);
   assert.ok(job);
   const checkout = job.steps.find((s) => s.with?.repository === 'khughitt/niri-material');
-  assert.equal(checkout.with.ref, '20f20379cf20d529e867443f3c5e6eb7fd728667');
+  assert.equal(checkout.with.ref, '00c2b840be4eb5ead4525782adb0fe7506b4e32a');
   assert.equal(checkout.with['sparse-checkout'], 'resources/materials/pipeline.json');
   assert.equal(checkout.with['sparse-checkout-cone-mode'], false);
   assert.equal(job.env.NIRI_MATERIAL_DIR, `\${{ github.workspace }}/${checkout.with.path}`);

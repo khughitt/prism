@@ -31,7 +31,7 @@ accepting it. It consumes these top-level fields:
 | `active` | `profile` string or null and `wallpaper` `{id, path}` or null; null represents an absent slot. |
 | `profiles` | Saved name list from the same locked read as active slots; a broken profile remains discoverable. |
 | `layers` | Low-to-high provenance order, including the reserved state position. |
-| `rack` | Validated group/shared-stage/device records, with site/scope/family and resolved interactions; [rack model](definitions.md#rack-and-dry-records). |
+| `rack` | Validated group/shared-stage/device records in card order, with site/scope/family and resolved interactions, plus the chain and the devices in none; [rack model](definitions.md#rack-and-dry-records). |
 | `params` | Array of parameter records below. |
 
 Each parameter carries:
@@ -86,7 +86,13 @@ not create writes. Broken-look recovery restores preserved scratch on reconcilia
 ## Presentation and retention
 
 Title has one visible toggle. Other visible groups are sections ordered by UI
-metadata; the rack group contains one card per described device, currently twelve.
+metadata; the rack group contains one card per placed device, currently twelve
+when all are in a chain. Cards stand in processing order, which for saturation,
+noise and tint follows `glass.chain`. A line under the rack header names the layer
+a saved order comes from, or offers a reset while the order is a pending edit. Devices in no
+chain are listed below the cards with what that means. Noise placed before the blur
+shows one amount, because focused and unfocused glass share it there. The panel has
+no control to move a card; use `prism set glass.chain`.
 Ordinary sections stay open. Focused/unfocused matrix halves are right/left,
 with fixed name/value/control spans. Section roles cycle primary/secondary/tertiary.
 Rack cards keep their mix row visible, with the head light as the sole bypass

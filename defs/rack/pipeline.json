@@ -274,14 +274,14 @@
       "owns": [
         "noise",
         "noise type=",
-        "noise slot=",
-        "noise scale="
+        "noise scale=",
+        "noise slot="
       ],
       "reads": [
         "noise",
         "noise type=",
-        "noise slot=",
         "noise scale=",
+        "noise slot=",
         "blur noise",
         "backdrop-blur"
       ],
@@ -319,12 +319,12 @@
         "accent-tint",
         "accent"
       ],
-      "animated": true,
       "optic": {
         "name": "tint",
         "hook": "colour",
         "program": "material"
       },
+      "animated": true,
       "placements": [
         "transmit"
       ],

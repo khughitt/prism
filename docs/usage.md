@@ -66,6 +66,18 @@ prism set glass.roughness 0.2
 prism reset revert
 ```
 
+`glass.chain` holds the order of the colour devices as one JSON object, so set all
+three lists together. This tints before saturating and lays noise over the glass:
+
+```sh
+prism set glass.chain '{"source":[],"transmit":["tint","saturation"],"film":["noise"]}'
+prism unset glass.chain
+```
+
+With the shell remap on, niri refuses some orders, this one included unless
+saturation is 1 and noise 0; the error names the remedy. Placement rules are in
+[definitions](definitions.md#direction-and-limits).
+
 Set writes pending scratch and applies it immediately. Keep in look saves into
 the active profile (`commit profile`) or Default (`commit base`). A loaded named
 profile blocks commit base: select Default first. Keep for wallpaper uses
