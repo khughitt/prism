@@ -5,23 +5,24 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { validateComposed } from '../../../integrations/niri/composed.js';
+import { checkIncluded, validateComposed } from '../../../integrations/niri/composed.js';
 
 const stageBin = fileURLToPath(new URL('../../../integrations/niri/stage', import.meta.url));
 
 // A fake niri that logs each call and composes as the real one does: it follows
-// the config's includes, `~` and relative alike, and refuses a file holding REFUSED.
+// the config's includes outside comments, `~` and relative alike, and refuses a file
+// holding REFUSED or a node niri does not have.
 const FAKE = `#!/bin/sh
 echo "$*" >> "$(dirname "$0")/niri.log"
 [ "$1 $2" = "validate -c" ] || exit 0
 dir=$(dirname "$3")
-sed -n 's/^ *include "\\(.*\\)".*/\\1/p' "$3" | while read -r file; do
+sed '/^\\/\\*/,/^\\*\\//d' "$3" | sed -n 's/^ *include "\\(.*\\)".*/\\1/p' | while read -r file; do
   case "$file" in
     "~/"*) file="$HOME/\${file#\\~/}" ;;
     /*) ;;
     *) file="$dir/$file" ;;
   esac
-  if ! [ -f "$file" ] || grep -q REFUSED "$file"; then echo "Error: $file refused" >&2; exit 1; fi
+  if ! [ -f "$file" ] || grep -qE 'REFUSED|^not-a-niri-node' "$file"; then echo "Error: $file refused" >&2; exit 1; fi
 done
 `;
 
@@ -110,9 +111,45 @@ test('the candidate is what niri composes, whichever form the host includes it b
     fs.rmSync(live);
     validateComposed({ niri, configDir, fragment: '// accepted\n' });
     const copies = context.calls().trim().split('\n').map((line) => line.replace('validate -c ', ''));
-    assert.equal(copies.length, 4);
+    assert.equal(copies.length, 7, 'each accepted candidate is followed by one niri must refuse');
     for (const copy of copies) assert.equal(fs.existsSync(path.dirname(copy)), false, 'no copy is left behind');
   }
+});
+
+test('an include niri does not read cannot answer for the candidate', (t) => {
+  const context = fixture(t);
+  const { niri, at, write } = context;
+  const configDir = niriConfig(context, './prism.kdl');
+  write(at('elsewhere', 'other.kdl'), '// what niri reads\n');
+  write(at('dotfiles', 'config.kdl'), `/*\ninclude "./prism.kdl"\n*/\ninclude "${at('elsewhere', 'other.kdl')}"\n`);
+  for (const fragment of ['// accepted\n', '// REFUSED\n']) {
+    assert.throws(() => validateComposed({ niri, configDir, fragment }), /niri does not read the include of prism\.kdl in .*config\.kdl/);
+  }
+});
+
+test('links in the include path are followed in the order niri follows them', (t) => {
+  const context = fixture(t);
+  const { at, write } = context;
+  const configDir = niriConfig(context, './via/../prism.kdl');
+  const published = write(at('state', 'generated', 'prism.kdl'), '// live\n');
+  const check = () => checkIncluded({ configDir, published });
+  fs.mkdirSync(at('far', 'deep'), { recursive: true });
+  fs.symlinkSync(at('far', 'deep'), at('dotfiles', 'via'));
+  write(at('far', 'prism.kdl'), '// what niri reads\n');
+  assert.throws(check, /but prism publishes/, 'the link beside config.kdl is not the one on the path');
+
+  fs.rmSync(at('far', 'prism.kdl'));
+  fs.symlinkSync(published, at('far', 'prism.kdl'));
+  fs.rmSync(at('dotfiles', 'prism.kdl'));
+  write(at('dotfiles', 'prism.kdl'), '// not on the path\n');
+  check();
+
+  // The same inside a link's own text, and with nothing published yet.
+  fs.rmSync(at('far', 'prism.kdl'));
+  fs.symlinkSync(at('state', 'generated'), at('far', 'out'));
+  fs.symlinkSync('out/../generated/prism.kdl', at('far', 'prism.kdl'));
+  fs.rmSync(published);
+  check();
 });
 
 test('a host config that does not include prism once is named, not guessed at', (t) => {

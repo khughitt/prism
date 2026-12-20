@@ -38,7 +38,8 @@ esac`,
 esac`,
   'new-niri': `case "$1" in
   --version) echo "niri ${NEW}" ;;
-  validate) cat "$(dirname "$3")/prism.kdl" >> "$ROOT/$HOST/validated"
+  validate) ! grep -q '^not-a-niri-node' "$(dirname "$3")/prism.kdl" || exit 1
+            cat "$(dirname "$3")/prism.kdl" >> "$ROOT/$HOST/validated"
             [ ! -e "$ROOT/$HOST/refuses" ] || { echo "refused" >&2; exit 1; } ;;
 esac`,
   tasks: '[ "$*" = "list --project prism --tag merge-hold --json" ] && cat "$ROOT/holds.json"',
@@ -446,6 +447,26 @@ test('a host that was verified is verified again on resume, since nothing held i
   await third.ends();
   assert.equal(lines().filter((line) => /installs/.test(line)).length, 1);
   assert.equal(lead.read('keep', 'backup', 'state', 'generated', 'prism.kdl'), '// lead: the old include\n', 'the way back is the first one');
+});
+
+test('a host resumed after the merge still has to include what gets published', async (t) => {
+  const context = fixture(t);
+  await switchBoth(context);
+  const { lead, write, git, main } = context;
+  const head = git(main, 'rev-parse', 'main');
+  const state = JSON.parse(lead.read('keep', 'switch.json'));
+  write(lead.dir('keep', 'switch.json'), JSON.stringify({ ...state, phase: 'landed', finished: false }));
+  const beside = lead.dir('xdg', 'niri', 'prism.kdl');
+  fs.rmSync(beside);
+  write(beside, '// something else\n');
+  const run = lead.start('resume');
+  await run.asks(/niri includes .*prism\.kdl, but prism publishes[^]*That step failed/);
+  assert.equal(lead.held(), true);
+  fs.rmSync(beside);
+  fs.symlinkSync(lead.dir('state', 'generated', 'prism.kdl'), beside);
+  run.answer('retry');
+  await run.ends();
+  assert.equal(git(main, 'rev-parse', 'main'), head);
 });
 
 test('the include niri reads has to be the file that gets published, however it is written', async (t) => {

@@ -80,6 +80,7 @@ function replaceFile(target, content) {
 function refuse(message) { throw new Error(message); }
 
 const niriConfigDir = () => path.join(ENV.XDG_CONFIG_HOME ?? path.join(os.homedir(), '.config'), 'niri');
+const checkDestination = () => checkIncluded({ configDir: niriConfigDir(), published: generatedPath('prism.kdl') });
 
 // --- what main holds
 
@@ -120,7 +121,7 @@ function checkHost(run) {
     refuse(`${checkout} is not a clean checkout of ${state.revision}`);
   }
   loadDefs(state['previous-defs']);
-  checkIncluded({ configDir: niriConfigDir(), published: generatedPath('prism.kdl') });
+  checkDestination();
   // A verified host may find that the lead merged while its script was dead.
   if (!run.reached('verified') || findMerge(run) === null) checkLanding(run);
   if (run.reached('installing')) return;
@@ -234,6 +235,8 @@ async function forward(run) {
     reach('verified');
     await land(run);
     reach('landed');
+  } else {
+    await run.attempt(checkDestination);
   }
   await run.settle();
   return state.build;
