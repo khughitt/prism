@@ -48,10 +48,12 @@ of them alone leaves niri refusing the generated file. `scripts/switch-renderer`
 changes both on one host, or on two that share the checkout: it holds Prism's
 writers off, keeps a copy of the store, validates the new fragment with the new
 binary, installs the package, publishes, waits for you to restart the compositor,
-and only then lets `main` change. Run it from a worktree of the new revision on a
-text console, `check` first; without arguments it lists its settings. `resume` and
-`rollback` continue from its `--keep` directory, which also holds the way back, so
-keep that directory and both packages until you are content.
+and only then lets `main` change. It refuses a niri config whose include is not
+the file Prism publishes, and `resume` repeats those checks before it goes on. Run
+it from a worktree of the new revision on a text console, `check` first; without
+arguments it lists its settings. `resume` and `rollback` continue from its
+`--keep` directory, which also holds the way back, so keep that directory and both
+packages until you are content.
 
 Kitty needs `kitty` and `kitten` on PATH. Add this to Kitty configuration:
 

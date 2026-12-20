@@ -5,17 +5,40 @@ import { execFileSync } from 'node:child_process';
 
 // A host includes the fragment beside its config or by its state path; both end
 // in prism.kdl.
-const INCLUDE = /^(\s*include\b[^"\n]*")(?:[^"\n]*\/)?prism\.kdl(?=")/gm;
+const INCLUDE = /^(\s*include\b[^"\n]*")((?:[^"\n]*\/)?prism\.kdl)(?=")/gm;
+
+function readInclude(configDir) {
+  const source = path.join(configDir, 'config.kdl');
+  const text = fs.readFileSync(source, 'utf8');
+  const found = [...text.matchAll(INCLUDE)];
+  if (found.length !== 1) throw new Error(`${source}: expected one include of prism.kdl, found ${found.length}`);
+  return { text, include: found[0][2] };
+}
+
+// Throws unless what niri reads for that include is the file at `published`. A
+// publish renames over `published`, so a link there ends the search: what it points
+// to now is not what niri will read. Neither file has to exist yet.
+export function checkIncluded({ configDir, published }) {
+  const { include } = readInclude(configDir);
+  const entry = (file) => path.join(fs.realpathSync(path.dirname(file)), path.basename(file));
+  const included = include.startsWith('~/') ? path.join(os.homedir(), include.slice(2)) : path.resolve(configDir, include);
+  const target = entry(published);
+  const seen = new Set();
+  let at = entry(included);
+  while (at !== target) {
+    const link = fs.lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink();
+    if (!link || seen.has(at)) throw new Error(`niri includes ${included}, but prism publishes ${published}`);
+    seen.add(at);
+    at = entry(path.resolve(path.dirname(at), fs.readlinkSync(at)));
+  }
+}
 
 // Asks a niri binary whether it would load a fragment within the host's own
 // config, without touching that config: niri only validates a file in place, so
 // it is given a copy whose one prism include names the candidate. Throws niri's
 // own failure, its words on `stderr`.
 export function validateComposed({ niri, configDir, fragment }) {
-  const source = path.join(configDir, 'config.kdl');
-  const text = fs.readFileSync(source, 'utf8');
-  const found = text.match(INCLUDE)?.length ?? 0;
-  if (found !== 1) throw new Error(`${source}: expected one include of prism.kdl, found ${found}`);
+  const { text } = readInclude(configDir);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-composed-'));
   try {
     const live = path.join(configDir, 'prism.kdl');

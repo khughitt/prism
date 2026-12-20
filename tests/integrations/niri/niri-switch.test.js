@@ -117,6 +117,7 @@ echo "merge while$held held" >> "$LOG"
     write(dir('state', 'generated', 'prism.kdl'), `// ${name}: the old include\n`);
     write(dir('state', 'effective', 'niri.json'), '{"old":true}\n');
     write(dir('xdg', 'niri', 'config.kdl'), 'include "./prism.kdl"\n');
+    fs.symlinkSync(dir('state', 'generated', 'prism.kdl'), dir('xdg', 'niri', 'prism.kdl'));
     const env = { ...GIT_ENV, PATH: `${at('bin')}:${process.env.PATH}`, HOME: dir('home'), XDG_RUNTIME_DIR: dir('run'),
       XDG_CONFIG_HOME: dir('xdg'), PRISM_CONFIG_DIR: dir('config'), PRISM_STATE_DIR: dir('state'),
       LOG: log, ROOT: root, HOST: name };
@@ -157,6 +158,7 @@ echo "merge while$held held" >> "$LOG"
         },
         async says(pattern) { return next((message) => {
           assert.ok(!message.ended, `ended before ${pattern}: ${message.error}`);
+          assert.equal(message.question, undefined, `asked before ${pattern}`);
           return pattern.test(message.print ?? '');
         }); },
         answer: (text) => child.send(text),
@@ -414,6 +416,66 @@ test('a killed script is resumed from where it was, with the look as it is by th
   const head = context.git(context.main, 'rev-parse', 'main');
   await lead.start('resume').ends();
   assert.equal(context.git(context.main, 'rev-parse', 'main'), head);
+});
+
+test('a host that was verified is verified again on resume, since nothing held it in between', async (t) => {
+  const context = fixture(t);
+  const { lead, lines, git, main, base } = context;
+  const first = await verify(lead);
+  await first.asks(/once the follower also says/);
+  first.child.kill('SIGKILL');
+  await first.ends(/SIGKILL/);
+  // The old prism writes its include, the look changes and the compositor ends.
+  context.write(lead.dir('state', 'generated', 'prism.kdl'), '// the old prism wrote this\n');
+  assert.equal(lead.set('set', 'glass.ior', '1.44').status, 0);
+  for (const socket of fs.readdirSync(lead.dir('run'))) context.write(lead.dir('run', socket), '');
+
+  const second = lead.start('resume');
+  await second.says(/Restart the compositor now/);
+  assert.match(lead.include(), /ior 1\.44/);
+  assert.equal(git(main, 'rev-parse', 'main'), base);
+  // A run that dies here keeps what it had reached.
+  second.child.kill('SIGKILL');
+  await second.ends(/SIGKILL/);
+  assert.equal(lead.phase(), 'verified');
+  const third = lead.start('resume');
+  await third.says(/Restart the compositor now/);
+  lead.restart();
+  await third.asks(/once the follower also says/);
+  third.answer('merge');
+  await third.ends();
+  assert.equal(lines().filter((line) => /installs/.test(line)).length, 1);
+  assert.equal(lead.read('keep', 'backup', 'state', 'generated', 'prism.kdl'), '// lead: the old include\n', 'the way back is the first one');
+});
+
+test('the include niri reads has to be the file that gets published, however it is written', async (t) => {
+  const context = fixture(t);
+  const { lead, write } = context;
+  const config = lead.dir('xdg', 'niri', 'config.kdl'), beside = lead.dir('xdg', 'niri', 'prism.kdl');
+  const published = lead.dir('state', 'generated', 'prism.kdl');
+  const refused = /niri includes .*prism\.kdl, but prism publishes .*generated\/prism\.kdl/;
+
+  fs.rmSync(beside);
+  write(beside, '// a copy of the old include\n');
+  await lead.start('run').ends(refused);
+  unchanged(context, lead);
+  write(config, `include "${write(lead.dir('other-state', 'prism.kdl'), '// old\n')}"\n`);
+  await lead.start('run').ends(refused);
+  unchanged(context, lead);
+
+  fs.rmSync(beside);
+  fs.symlinkSync('./prism.kdl', beside);
+  write(config, 'include "./prism.kdl"\n');
+  await lead.start('run').ends(refused);
+
+  fs.mkdirSync(lead.dir('home'));
+  fs.symlinkSync(lead.dir('state'), lead.dir('home', 'linked-state'));
+  for (const include of [published, '~/linked-state/generated/prism.kdl']) {
+    write(config, `include "${include}"\n`);
+    await lead.start('check').ends();
+  }
+  fs.rmSync(published);
+  await lead.start('check').ends();
 });
 
 test('a follower the lead never joined goes back once the person rules out a merge on its way', async (t) => {

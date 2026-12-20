@@ -20,7 +20,7 @@ import { configDir, defsDir, effectivePath, generatedPath, lockPath, sinkLockPat
 import { diagnose, PROBE_CHILD_TIMEOUT } from '../../src/sink.js';
 import { readJson, writeJsonAtomic } from '../../src/store.js';
 import { composeFragment } from './compose.js';
-import { validateComposed } from './composed.js';
+import { checkIncluded, validateComposed } from './composed.js';
 
 // settle outlasts a writer that loaded the old code just before main changed and
 // is still waiting for the store lock, whose bound is 600 tries 20 ms apart: 12.8 s
@@ -79,6 +79,8 @@ function replaceFile(target, content) {
 
 function refuse(message) { throw new Error(message); }
 
+const niriConfigDir = () => path.join(ENV.XDG_CONFIG_HOME ?? path.join(os.homedir(), '.config'), 'niri');
+
 // --- what main holds
 
 const isClean = ({ root }) => git(root, 'symbolic-ref', 'HEAD') === 'refs/heads/main'
@@ -118,7 +120,9 @@ function checkHost(run) {
     refuse(`${checkout} is not a clean checkout of ${state.revision}`);
   }
   loadDefs(state['previous-defs']);
-  checkLanding(run);
+  checkIncluded({ configDir: niriConfigDir(), published: generatedPath('prism.kdl') });
+  // A verified host may find that the lead merged while its script was dead.
+  if (!run.reached('verified') || findMerge(run) === null) checkLanding(run);
   if (run.reached('installing')) return;
   if (git(checkout, 'merge-base', state.base, state.revision) === state.revision) refuse('main already holds --revision');
   // The way back must lead to where this host is now.
@@ -150,9 +154,8 @@ function composeCandidate({ state }) {
   const { params } = loadStore(loadDefs(defsDir()));
   const moved = MOVED.find((chain) => !isDeepStrictEqual(chain, params['glass.chain']));
   const candidate = composeFragment({ params });
-  const niriConfig = path.join(ENV.XDG_CONFIG_HOME ?? path.join(os.homedir(), '.config'), 'niri');
   for (const { kdl } of [candidate, composeFragment({ params: { ...params, 'glass.chain': moved } })]) {
-    validateComposed({ niri: state.niri, configDir: niriConfig, fragment: kdl });
+    validateComposed({ niri: state.niri, configDir: niriConfigDir(), fragment: kdl });
   }
   return candidate;
 }
@@ -213,22 +216,24 @@ export function steady(check) {
 
 async function forward(run) {
   const { state } = run;
-  if (!run.reached('verified')) {
+  // A resumed run repeats steps, but never forgets how far the host had got.
+  const reach = (phase) => run.save(run.reached(phase) ? state.phase : phase);
+  if (!run.reached('landed')) {
+    // Nothing held the host before this run took the locks, whatever an earlier one
+    // had reached, so the include and the compositor are established again.
     // Until something is installed, a failure just ends the run.
     const candidate = run.reached('installing') ? await run.attempt(() => prepare(run)) : prepare(run);
-    run.save('installing');
+    reach('installing');
     await run.attempt(() => {
       install(state.package, state.build);
       replaceFile(effectivePath('niri'), `${JSON.stringify(candidate.report, null, 2)}\n`);
       replaceFile(generatedPath('prism.kdl'), candidate.kdl);
     });
-    run.save('published');
+    reach('published');
     await awaitCompositor(run, state.build);
-    run.save('verified');
-  }
-  if (!run.reached('landed')) {
+    reach('verified');
     await land(run);
-    run.save('landed');
+    reach('landed');
   }
   await run.settle();
   return state.build;
