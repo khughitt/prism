@@ -11,8 +11,8 @@ const { loadDefs } = await import('../src/defs.js');
 const { activePath, defsDir, stateDir, valuesPath } = await import('../src/paths.js');
 const { writeScratch } = await import('../src/scratch.js');
 const { readValues, writeValues } = await import('../src/values.js');
-const { writeContext, readContext, contextPath } = await import('../src/contexts.js');
-const { replacements, convertValue, migrateValues, planMigration, backupDir, writeBackup, writeMigrated } =
+const { writeContext, readContext, writeLook, contextPath } = await import('../src/contexts.js');
+const { replacements, removals, convertValue, migrateValues, planMigration, backupDir, writeBackup, writeMigrated } =
   await import('../src/migrate.js');
 
 const defs = loadDefs(defsDir());
@@ -155,4 +155,70 @@ test('writeMigrated rewrites one file through the store writers, and a migrated 
   assert.deepEqual(readContext('wallpaper', 'abc12345'), { source: '/w', values: { 'glass.ring.beamSpeed': 450 } });
 
   assert.deepEqual(planMigration(defs), [], 'a second pass has nothing to do');
+});
+
+test('removals lists every retired aurora key and refuses a collision with live or replaced defs', () => {
+  const retired = removals(defs);
+  assert.deepEqual([...retired].sort(), [
+    'glass.aurora',
+    'glass.auroraColorA',
+    'glass.auroraColorB',
+    'glass.auroraDriftHz',
+    'glass.bypass.aurora',
+    'glass.inactive.aurora',
+    'glass.inactive.auroraColorA',
+    'glass.inactive.auroraColorB',
+    'glass.inactive.auroraDriftHz',
+  ]);
+  const stillDefined = new Map(defs);
+  stillDefined.set('glass.aurora', { key: 'glass.aurora' });
+  assert.throws(() => removals(stillDefined), /retired key glass\.aurora is still defined/);
+
+  const alsoReplaced = new Map(defs);
+  alsoReplaced.set('glass.other', { key: 'glass.other', replaces: 'glass.aurora' });
+  assert.throws(() => removals(alsoReplaced), /retired key glass\.aurora is also replaced by glass\.other/);
+});
+
+test('migrateValues removes retired aurora keys alongside replacements and preserves other values', () => {
+  const input = {
+    'glass.ior': 1.3,
+    'glass.ring.sweepMs': 9000,
+    'glass.aurora': 0.5,
+    'glass.inactive.aurora': 0.01,
+    'glass.auroraDriftHz': 4,
+    'glass.inactive.auroraDriftHz': 12,
+    'glass.auroraColorA': '#3dffb0',
+    'glass.inactive.auroraColorA': '#3dffb0',
+    'glass.auroraColorB': '#7a5cff',
+    'glass.inactive.auroraColorB': '#7a5cff',
+    'glass.bypass.aurora': true,
+  };
+  const result = migrateValues(input, defs);
+  assert.deepEqual(result.values, { 'glass.ior': 1.3, 'glass.ring.beamSpeed': 4350 });
+  assert.deepEqual(result.changes[0],
+    { from: 'glass.ring.sweepMs', to: 'glass.ring.beamSpeed', old: 9000, value: 4350, kept: false });
+  const removed = result.changes.slice(1);
+  assert.equal(removed.length, 9);
+  assert.ok(removed.every((change) => change.to === null));
+  assert.deepEqual(removed.find((c) => c.from === 'glass.aurora'), { from: 'glass.aurora', to: null, old: 0.5 });
+  assert.deepEqual(removed.find((c) => c.from === 'glass.bypass.aurora'), { from: 'glass.bypass.aurora', to: null, old: true });
+});
+
+test('planMigration removes retired aurora keys from base, profiles, profile wallpaper pairs and scratch', () => {
+  writeValues({ 'glass.ior': 1.3, 'glass.aurora': 0.2 });
+  writeLook('dusk', {
+    values: { 'glass.roughness': 0.4, 'glass.bypass.aurora': true },
+    wallpapers: { w1: { source: '/w1', values: { 'glass.inactive.aurora': 0.28, 'glass.inactive.auroraDriftHz': 12, 'glass.noise': 0.1 } } },
+  });
+  writeContext('profile', 'clean', { source: null, values: { 'glass.ior': 1.4 } });
+  writeScratch({ 'glass.auroraColorA': '#3dffb0', 'glass.roughness': 0.2 });
+
+  const plan = planMigration(defs);
+  assert.deepEqual(plan.map((file) => file.where), ['base', 'profile dusk', 'scratch']);
+  for (const file of plan) writeMigrated(file);
+
+  assert.deepEqual(readValues(), { 'glass.ior': 1.3 });
+  assert.deepEqual(readContext('profile', 'dusk').values, { 'glass.roughness': 0.4 });
+  assert.deepEqual(readContext('wallpaper', 'w1', 'dusk'), { source: '/w1', values: { 'glass.noise': 0.1 } });
+  assert.deepEqual(planMigration(defs), []);
 });

@@ -501,7 +501,7 @@ end
 -- What being in no chain means for a device.
 function M.unplacedText(card)
   if card.optic == "tint" then
-    return "Not applied to the transmitted colour; still colours ring, aurora and reflection"
+    return "Not applied to the transmitted colour; still colours ring and reflection"
   end
   return "Not in the chain: no effect"
 end

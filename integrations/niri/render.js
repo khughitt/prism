@@ -133,11 +133,6 @@ function definition(name, params, glass, sourceGlass, sources, prefix) {
     `        reflection ${glass.reflection}`,
     `        edge-highlight ${glass.edgeHighlight}`,
     `        iridescence ${glass.iridescence}`,
-    `        aurora ${glass.aurora} {`,
-    `            drift-hz ${glass.auroraDriftHz}`,
-    `            color ${JSON.stringify(glass.auroraColorA)}`,
-    `            color ${JSON.stringify(glass.auroraColorB)}`,
-    '        }',
     ...chainBlocks(params['glass.chain'], glass, sourceGlass, params),
     `        backdrop-blur ${glass.backdropBlur}`,
     `        jelly-flex ${params['glass.jellyFlex']}`,
@@ -163,7 +158,7 @@ const OPTICS = [
   'backdropBlur', 'roughness', 'attenuationColor', 'attenuationDistance',
   'ior', 'thickness', 'chromaticAberration', 'distortion', 'distortionScale',
   'anisotropicBlur', 'noise', 'saturation',
-  'iridescence', 'aurora', 'auroraDriftHz', 'auroraColorA', 'auroraColorB',
+  'iridescence',
   'reflection', 'edgeHighlight', 'bevelProfile',
 ];
 

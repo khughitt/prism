@@ -11,9 +11,12 @@ export async function migrate(_inv, { print, json, emit }) {
   // --json the one object is emitted after the lock, and a failure names the
   // migrated files in its detail instead.
   const line = (text) => { if (!json) print(text); };
-  const changeLine = (where, change) => (change.kept
-    ? `migrate: ${change.where ?? where}: ${change.from} ${JSON.stringify(change.old)} removed; ${change.to} ${JSON.stringify(change.value)} kept\n`
-    : `migrate: ${change.where ?? where}: ${change.from} ${JSON.stringify(change.old)} -> ${change.to} ${JSON.stringify(change.value)}\n`);
+  const changeLine = (where, change) => {
+    const at = change.where ?? where;
+    if (change.to === null) return `migrate: ${at}: ${change.from} ${JSON.stringify(change.old)} removed\n`;
+    if (change.kept) return `migrate: ${at}: ${change.from} ${JSON.stringify(change.old)} removed; ${change.to} ${JSON.stringify(change.value)} kept\n`;
+    return `migrate: ${at}: ${change.from} ${JSON.stringify(change.old)} -> ${change.to} ${JSON.stringify(change.value)}\n`;
+  };
   const migrated = await withLock(lockPath(), async () => {
     const files = planMigration(defs);
     if (files.length === 0) return { backup: null, files: [] };
@@ -43,6 +46,6 @@ export async function migrate(_inv, { print, json, emit }) {
     emit(migrated, 'migrate: nothing to migrate\n');
     return 0;
   }
-  emit(migrated, "migrate: done — run 'prism apply' to hand the new keys to the sinks\n");
+  emit(migrated, "migrate: done — run 'prism apply' to update the sinks\n");
   return 0;
 }

@@ -65,16 +65,8 @@ const resolved = { params: {
   'glass.inactive.noise': 0.02,
   'glass.inactive.saturation': 0.85,
   'glass.iridescence': 0,
-  'glass.aurora': 0,
-  'glass.auroraDriftHz': 4,
-  'glass.auroraColorA': "#3dffb0",
-  'glass.auroraColorB': "#7a5cff",
   'glass.inactive.iridescence': 0,
-  'glass.inactive.aurora': 0,
-  'glass.inactive.auroraDriftHz': 4,
-  'glass.inactive.auroraColorA': "#3dffb0",
-  'glass.inactive.auroraColorB': "#7a5cff",
-  'glass.bypass.iridescence': false, 'glass.bypass.aurora': false,
+  'glass.bypass.iridescence': false,
   'glass.bevelProfile': 2.5,
   'glass.inactive.bevelProfile': 1.5,
   'glass.reflection': 0.6,
@@ -149,11 +141,6 @@ const ACTIVE_MATERIAL = `material "terminal-glass" {
         reflection 0.6
         edge-highlight 0.2
         iridescence 0
-        aurora 0 {
-            drift-hz 4
-            color "#3dffb0"
-            color "#7a5cff"
-        }
         source {}
         transmit {
             saturation 1
@@ -195,11 +182,6 @@ material "terminal-glass-inactive" {
         reflection 0.3
         edge-highlight 0
         iridescence 0
-        aurora 0 {
-            drift-hz 4
-            color "#3dffb0"
-            color "#7a5cff"
-        }
         source {}
         transmit {
             saturation 0.85
@@ -683,36 +665,29 @@ test('the sink dry values agree with the defs neutrals', () => {
   }
 });
 
-test('iridescence and aurora values are independent across focus states', () => {
+test('iridescence values are independent across focus states and aurora is not emitted', () => {
   const kdl = renderNiriFragment(with_({
     'glass.iridescence': 0.8, 'glass.inactive.iridescence': 0.2,
-    'glass.aurora': 0.5, 'glass.inactive.aurora': 0.1,
-    'glass.auroraDriftHz': 4, 'glass.inactive.auroraDriftHz': 0,
-    'glass.auroraColorA': '#112233', 'glass.auroraColorB': '#445566',
-    'glass.inactive.auroraColorA': '#778899', 'glass.inactive.auroraColorB': '#aabbcc',
   }));
   const [active, inactive] = kdl.match(/^material [^]*?^\}/gm);
   assert.match(active, /iridescence 0.8/);
-  assert.match(active, /aurora 0.5 \{\n            drift-hz 4\n            color "#112233"\n            color "#445566"/);
   assert.match(inactive, /iridescence 0.2/);
-  assert.match(inactive, /aurora 0.1 \{\n            drift-hz 0\n            color "#778899"\n            color "#aabbcc"/);
+  assert.doesNotMatch(kdl, /\baurora\b/);
 });
 
 test('optic bypasses silence both states while retaining their settings', () => {
   const params = with_({
     'glass.iridescence': 0.8, 'glass.inactive.iridescence': 0.3,
-    'glass.aurora': 0.5, 'glass.inactive.aurora': 0.2,
-    'glass.bypass.iridescence': true, 'glass.bypass.aurora': true,
+    'glass.bypass.iridescence': true,
   });
   const before = structuredClone(params);
   const dry = renderNiriFragment(params);
   assert.equal((dry.match(/iridescence 0\n/g) ?? []).length, 2);
-  assert.equal((dry.match(/aurora 0 \{/g) ?? []).length, 2);
+  assert.doesNotMatch(dry, /\baurora\b/);
   assert.deepEqual(params, before);
   const wet = renderNiriFragment({ params: { ...params.params,
-    'glass.bypass.iridescence': false, 'glass.bypass.aurora': false } });
+    'glass.bypass.iridescence': false } });
   assert.match(wet, /iridescence 0.8/);
-  assert.match(wet, /aurora 0.5 \{/);
 });
 
 test('edge profile, reflection and edge highlight are independent across focus states', () => {
@@ -1005,8 +980,7 @@ test('every manifest node is owned by a stage', () => {
   for (const key of [
     'glass.ior', 'glass.thickness', 'glass.roughness', 'glass.backdropBlur', 'glass.noise', 'glass.noiseType',
     'glass.saturation', 'glass.attenuationColor', 'glass.attenuationDistance', 'glass.chromaticAberration',
-    'glass.anisotropicBlur', 'glass.distortion', 'glass.distortionScale', 'glass.iridescence', 'glass.aurora',
-    'glass.auroraDriftHz', 'glass.auroraColorA', 'glass.auroraColorB', 'glass.paneLip', 'glass.paneShiftX',
+    'glass.anisotropicBlur', 'glass.distortion', 'glass.distortionScale', 'glass.iridescence', 'glass.paneLip', 'glass.paneShiftX',
     'glass.paneShiftY', 'glass.jellyFlex', 'glass.jellyRipple', 'glass.lightIor',
     'glass.keyLight.color', 'glass.keyLight.intensity', 'glass.keyLight.azimuth',
     'glass.inactive.ior', 'glass.inactive.thickness', 'glass.inactive.roughness', 'glass.inactive.noise',
@@ -1015,7 +989,8 @@ test('every manifest node is owned by a stage', () => {
   }
   assert.equal(nodes.get('glass.noiseType'), 'noise type=');
   assert.equal(nodes.get('glass.distortionScale'), 'distortion scale=');
-  assert.equal(nodes.get('glass.auroraColorA'), 'aurora color');
+  assert.equal(nodes.has('glass.aurora'), false);
+  assert.equal(nodes.has('glass.auroraColorA'), false);
   assert.equal(nodes.get('glass.paneLip'), 'bevel');
   assert.equal(nodes.has('glass.tintSource'), false);
   assert.equal(nodes.has('glass.bypass.noise'), false);
@@ -1172,7 +1147,6 @@ test('every chain is a fragment niri-material accepts, and each remap refusal na
   const transmit = (...ids) => ({ 'glass.chain': { source: [], transmit: ids, film: [] } });
   for (const [label, overrides, remedy] of [
     ['light glass', { 'glass.attenuationColor': '#dfe8ff', 'glass.thickness': 1 }, /darken the glass/],
-    ['aurora', { 'glass.aurora': 0.5 }, /darken the glass/],
     ['iridescence', { 'glass.iridescence': 0.5 }, /darken the glass/],
     ['no tint', transmit('saturation', 'noise'), /put tint back in the transmit chain/],
     ['late saturation', { ...transmit('tint', 'saturation'), 'glass.saturation': 1.5 }, /move saturation ahead of tint/],

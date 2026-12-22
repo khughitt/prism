@@ -29,7 +29,7 @@ const cli = await import('../src/cli.js');
 const { readValues } = await import('../src/values.js');
 const { readScratch, writeScratch } = await import('../src/scratch.js');
 const { lockPath, resolvedPath, valuesPath, generatedPath, activePath, stateDir } = await import('../src/paths.js');
-const { writeActive, writeContext, contextPath, readContext } = await import('../src/contexts.js');
+const { writeActive, writeContext, writeLook, contextPath, readContext } = await import('../src/contexts.js');
 const { VERB_KINDS } = await import('../src/contexts.js');
 const { MODES } = await import('../src/reset.js');
 const { findCommand } = await import('../src/commands/table.js');
@@ -184,7 +184,7 @@ test('describe carries the resolved rack', async (t) => {
   assert.equal(rack.group, 'Focus');
   assert.deepEqual(rack.shared, ['slab', 'ripple', 'ring', 'glint']);
   assert.deepEqual(rack.devices.map((d) => d.device), [
-    'backdrop', 'distortion', 'refraction', 'fringing', 'directionalBlur', 'saturation', 'noise', 'tint', 'aurora',
+    'backdrop', 'distortion', 'refraction', 'fringing', 'directionalBlur', 'saturation', 'noise', 'tint',
     'reflection', 'edgeHighlight', 'iridescence',
   ]);
   assert.deepEqual(rack.devices[3], {
@@ -1066,7 +1066,7 @@ test('migrate rewrites the replaced ring key everywhere, backs the files up, rep
   assert.match(out, /^migrate: base: glass\.ring\.sweepMs 9000 -> glass\.ring\.beamSpeed 4350$/m);
   assert.match(out, /^migrate: profile dusk: glass\.ring\.sweepMs 0 -> glass\.ring\.beamSpeed 0$/m);
   assert.match(out, /^migrate: base \/ wallpaper abc12345: glass\.ring\.sweepMs 1200 removed; glass\.ring\.beamSpeed 450 kept$/m);
-  assert.match(out, /^migrate: done — run 'prism apply' to hand the new keys to the sinks$/m);
+  assert.match(out, /^migrate: done — run 'prism apply' to update the sinks$/m);
   assert.doesNotMatch(out, /plain/);
   assert.deepEqual(fs.readFileSync(path.join(backup, 'values.yaml')), base);
   assert.deepEqual(readValues(), { 'glass.ring.beamSpeed': 4350, 'glass.ior': 1.3 });
@@ -1092,6 +1092,63 @@ test('migrate includes scratch with a backup inside the migration directory', as
   assert.deepEqual(readScratch(), { 'glass.ring.beamSpeed': 0, 'glass.ior': 1.4 });
   assert.match(out, /^migrate: scratch: glass\.ring\.sweepMs 0 -> glass\.ring\.beamSpeed 0$/m);
   assert.deepEqual(fs.readdirSync(backup), ['state']);
+});
+
+test('doctor reports retired aurora keys as pending migration and migrate removes them cleanly', async () => {
+  const capture = async (argv, opts = {}) => {
+    let stdout = '';
+    const { code, stderr } = await runCaptured(argv, { ...opts, print: (s) => { stdout += s; } });
+    return { code, stdout, stderr };
+  };
+  fs.writeFileSync(valuesPath(), 'glass.ior: 1.3\nglass.aurora: 0.5\n');
+  writeLook('dusk', {
+    values: { 'glass.roughness': 0.2, 'glass.inactive.aurora': 0.01, 'glass.bypass.aurora': true },
+    wallpapers: { w1: { source: '/w', values: { 'glass.inactive.auroraDriftHz': 12, 'glass.noise': 0.05 } } },
+  });
+  writeScratch({ 'glass.auroraColorA': '#3dffb0', 'glass.auroraColorB': '#7a5cff', 'glass.ior': 1.4 });
+  const originalBase = fs.readFileSync(valuesPath());
+  const originalDusk = fs.readFileSync(contextPath('profile', 'dusk'));
+  const originalActive = fs.readFileSync(activePath());
+
+  const before = await capture(['doctor'], { runner: () => {} });
+  assert.equal(before.code, 1);
+  assert.match(before.stdout, /pending migration: glass\.aurora in base was removed — run 'prism migrate'/);
+  assert.match(before.stdout, /pending migration: glass\.inactive\.aurora in profile dusk was removed — run 'prism migrate'/);
+  assert.match(before.stdout, /pending migration: glass\.inactive\.auroraDriftHz in profile dusk \/ wallpaper w1 was removed — run 'prism migrate'/);
+  assert.match(before.stdout, /pending migration: glass\.auroraColorA in scratch was removed — run 'prism migrate'/);
+  assert.doesNotMatch(before.stdout, /orphan value/);
+
+  const migrated = await capture(['migrate']);
+  assert.equal(migrated.code, 0, migrated.stderr);
+  const backup = migrated.stdout.match(/^migrate: backup (.+)$/m)[1];
+  assert.deepEqual(fs.readFileSync(path.join(backup, 'values.yaml')), originalBase);
+  assert.deepEqual(fs.readFileSync(path.join(backup, 'contexts', 'profile', 'dusk.yaml')), originalDusk);
+  assert.deepEqual(fs.readFileSync(path.join(backup, 'state', 'active.json')), originalActive);
+  assert.match(migrated.stdout, /^migrate: base: glass\.aurora 0.5 removed$/m);
+  assert.match(migrated.stdout, /^migrate: profile dusk: glass\.bypass\.aurora true removed$/m);
+  assert.match(migrated.stdout, /^migrate: profile dusk \/ wallpaper w1: glass\.inactive\.auroraDriftHz 12 removed$/m);
+  assert.match(migrated.stdout, /^migrate: scratch: glass\.auroraColorA "#3dffb0" removed$/m);
+  assert.match(migrated.stdout, /^migrate: done — run 'prism apply' to update the sinks$/m);
+
+  assert.deepEqual(readValues(), { 'glass.ior': 1.3 });
+  assert.deepEqual(readContext('profile', 'dusk').values, { 'glass.roughness': 0.2 });
+  assert.deepEqual(readContext('wallpaper', 'w1', 'dusk').values, { 'glass.noise': 0.05 });
+  assert.deepEqual(readScratch(), { 'glass.ior': 1.4 });
+
+  const again = await capture(['migrate', '--json']);
+  assert.equal(again.code, 0);
+  assert.deepEqual(JSON.parse(again.stdout), { backup: null, files: [] });
+
+  assert.equal(await cli.run(['apply'], { runner: () => {} }), 0);
+  const after = await capture(['doctor'], { runner: () => {} });
+  assert.equal(after.code, 0, after.stdout);
+  assert.equal(after.stdout, 'doctor: ok\n');
+
+  // An unrelated unknown key still reports as an orphan, not a pending migration.
+  fs.writeFileSync(valuesPath(), 'glass.ior: 1.3\nglass.nonexistent: 1\n');
+  const unknown = await capture(['doctor'], { runner: () => {} });
+  assert.equal(unknown.code, 1);
+  assert.match(unknown.stdout, /orphan value glass\.nonexistent: no definition/);
 });
 
 test('scratch-only migration failure names only its state restore destination', async (t) => {

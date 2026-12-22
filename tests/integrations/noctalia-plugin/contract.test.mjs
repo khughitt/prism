@@ -331,7 +331,6 @@ test('real describe output satisfies the panel model validator', () => {
       `${device.bypass} must not render as an expanded row`);
   }
   assert.deepEqual(Object.keys(bypassReport.chevrons).sort(), [
-    'aurora:chevron',
     'backdrop:chevron',
     'distortion:chevron',
     'noise:chevron',

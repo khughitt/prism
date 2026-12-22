@@ -41,7 +41,7 @@ Use `PRISM_COMPLETE=zsh prism` or `PRISM_COMPLETE=bash prism` to generate comple
 | `apply [<sink>…]` | Recompute/apply all sinks or named sinks. |
 | `requirements` | Report required commands/probes (`ok`, `unmet` in JSON); findings exit 1 on stdout. |
 | `doctor` | Diagnose store, bus, generated files and sink status (`ok`, `problems`); findings exit 1 on stdout. |
-| `migrate` | Explicit parameter replacement. |
+| `migrate` | Explicit parameter replacement and retired-key removal. |
 | `context list` | Discover profiles/pairs and active slots. |
 | `context show <profile|wallpaper> <name-or-id> [--look <token>]` | Inspect saved content; wallpaper look can be inactive. |
 | `context activate <profile|wallpaper> <name-or-id>` | Explicitly select a saved context. |
@@ -89,7 +89,7 @@ resets cover visible controls; transitions and commits move every scratch key.
 ## Select, rotate and Save As
 
 ```sh
-prism context activate profile Aurora
+prism context activate profile Rainbow
 prism context deactivate profile
 prism commit profile NewLook
 ```
@@ -114,20 +114,20 @@ do not establish physical desktop acceptance.
 
 ## Starter profiles
 
-Aurora and Rainbow are full snapshots under `resources/profiles/`, using native
-optics and manual tint to preserve their colors. Installing/loading one also
-replaces effective non-glass settings such as terminal app IDs and gaps.
-From the checkout, copy without replacing edited profiles:
+Rainbow is a full snapshot under `resources/profiles/`, using native optics and
+manual tint to preserve its colors. Installing/loading it also replaces effective
+non-glass settings such as terminal app IDs and gaps. From the checkout, copy
+without replacing an edited profile:
 
 ```sh
 profile_dir="${PRISM_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/prism}/contexts/profile"
 mkdir -p "$profile_dir"
-cp --update=none resources/profiles/{Aurora,Rainbow}.yaml "$profile_dir/"
-prism context activate profile Aurora
+cp --update=none resources/profiles/Rainbow.yaml "$profile_dir/"
+prism context activate profile Rainbow
 ```
 
-Use Rainbow instead for that preset. The material capability probe checks the
-required optics before applying; manual tint cannot repair an incompatible build.
+The material capability probe checks the required optics before applying; manual
+tint cannot repair an incompatible build.
 
 ## Reset scope
 
@@ -142,13 +142,13 @@ Raise Refraction above 1 before judging roughness blur/directional blur; see the
 
 ## Migration and rollback
 
-`prism migrate` replaces retired parameter keys across Default, every look and
-pair, and runtime scratch. Each changed physical file is backed up under
-`state/migrations/` before replacement. Equivalent old values carry over; other
-retired values take the new default; an existing replacement key wins. Run
-`prism apply` afterwards. Restore config-relative originals into config and
-`state/active.json` back into state to undo it; never copy the whole backup
-directory into config.
+`prism migrate` replaces or removes retired parameter keys across Default, every
+look and pair, and runtime scratch. Each changed physical file is backed up under
+`state/migrations/` before rewriting. For replaced keys, equivalent old values
+carry over, other retired values take the new default, and an existing replacement
+key wins; removed keys are dropped. Run `prism apply` afterwards. Restore
+config-relative originals into config and `state/active.json` back into state to
+undo it; never copy the whole backup directory into config.
 
 ### Going back to an earlier revision
 

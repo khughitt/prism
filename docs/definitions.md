@@ -160,7 +160,7 @@ Set the order with `prism set glass.chain`; the panel shows it but does not yet
 move cards. There is one noise device, though the schema allows four.
 
 A device in no chain is not written and has no effect. Tint is the exception: the
-transmitted colour goes untinted, but ring, aurora and reflection keep its color.
+transmitted colour goes untinted, but ring and reflection keep its color.
 Bypass is separate: a bypassed device keeps its place and is written dry.
 
 Noise before the blur is one amount per output, taken from the focused value. The

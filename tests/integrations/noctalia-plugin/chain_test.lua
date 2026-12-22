@@ -165,7 +165,7 @@ end)()
   equal(said, {
     { "saturation", "Not in the chain: no effect" },
     { "noise", "Not in the chain: no effect" },
-    { "tint", "Not applied to the transmitted colour; still colours ring, aurora and reflection" },
+    { "tint", "Not applied to the transmitted colour; still colours ring and reflection" },
   })
   assert(firstUnplaced > lastCard, "under the cards")
 

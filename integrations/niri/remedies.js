@@ -2,14 +2,13 @@
 // reason follows `surface-remap: material "<name>" `.
 const SWITCH_OFF = "turn the shell remap off with 'prism set shell.remap false'";
 const DARKEN = 'darken the glass (a darker attenuation color, more thickness or less attenuation distance), '
-  + 'set aurora and iridescence to 0';
+  + 'set iridescence to 0';
 
 const REMEDIES = [
   ['leaves tint out of transmit', 'put tint back in the transmit chain'],
   ['has saturation after tint', 'move saturation ahead of tint'],
   ['has noise after tint', 'move the noise layer ahead of tint or set it to 0'],
   ['transmits ', DARKEN],
-  ['sets aurora', DARKEN],
   ['sets iridescence', DARKEN],
 ];
 

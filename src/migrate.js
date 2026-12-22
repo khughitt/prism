@@ -3,12 +3,38 @@ import path from 'node:path';
 import { activePath, configDir, stateDir } from './paths.js';
 import { listContexts, lookPath, readLook, readRuntime, writeLook, writeRuntime } from './contexts.js';
 
+// Keys retired without a replacement: prism migrate removes them from every
+// look, wallpaper pair and runtime scratch, and doctor reports them as pending
+// migrations rather than unexplained orphans.
+export const REMOVED = [
+  'glass.aurora',
+  'glass.inactive.aurora',
+  'glass.auroraDriftHz',
+  'glass.inactive.auroraDriftHz',
+  'glass.auroraColorA',
+  'glass.inactive.auroraColorA',
+  'glass.auroraColorB',
+  'glass.inactive.auroraColorB',
+  'glass.bypass.aurora',
+];
+
 export function replacements(defs) {
   const map = new Map();
   for (const def of defs.values()) {
     if (def.replaces !== undefined) map.set(def.replaces, def);
   }
   return map;
+}
+
+export function removals(defs) {
+  const replaced = replacements(defs);
+  const set = new Set();
+  for (const key of REMOVED) {
+    if (defs.has(key)) throw new Error(`retired key ${key} is still defined`);
+    if (replaced.has(key)) throw new Error(`retired key ${key} is also replaced by ${replaced.get(key).key}`);
+    set.add(key);
+  }
+  return set;
 }
 
 export function convertValue(value, def) {
@@ -26,6 +52,12 @@ export function migrateValues(values, defs) {
     const kept = Object.hasOwn(out, def.key);
     if (!kept) out[def.key] = convertValue(old, def);
     changes.push({ from, to: def.key, old, value: out[def.key], kept });
+  }
+  for (const from of removals(defs)) {
+    if (!Object.hasOwn(out, from)) continue;
+    const old = out[from];
+    delete out[from];
+    changes.push({ from, to: null, old });
   }
   return { values: out, changes };
 }

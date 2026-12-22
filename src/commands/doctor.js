@@ -9,7 +9,7 @@ import { withLock } from '../lock.js';
 import { loadStore } from '../layers.js';
 import { listContexts, readLook, readActive, lookPath } from '../contexts.js';
 import { readScratch } from '../scratch.js';
-import { replacements } from '../migrate.js';
+import { removals, replacements } from '../migrate.js';
 import { generatedPath, lockPath, resolvedPath, sinkStatusPath } from '../paths.js';
 import { load } from './load.js';
 
@@ -54,6 +54,7 @@ export async function doctor(_inv, { emit }) {
   const { params, blocked } = await withLock(lockPath(), async () => {
     let contextProblems = 0;
     const replaced = replacements(defs);
+    const removed = removals(defs);
     let active = {};
     let scratch = {};
     try { active = readActive(); scratch = readScratch(); }
@@ -66,7 +67,9 @@ export async function doctor(_inv, { emit }) {
         if (!def) {
           message = replaced.has(key)
             ? `pending migration: ${key} in ${where} is replaced by ${replaced.get(key).key} — run 'prism migrate'`
-            : `orphan value ${key}${where === 'base' ? '' : ` in ${where}`}: no definition — ${remedy.replace('<key>', key)}`;
+            : removed.has(key)
+              ? `pending migration: ${key} in ${where} was removed — run 'prism migrate'`
+              : `orphan value ${key}${where === 'base' ? '' : ` in ${where}`}: no definition — ${remedy.replace('<key>', key)}`;
         } else {
           try { validateValue(def, value); }
           catch (error) { message = `${where}: ${error.message}`; }

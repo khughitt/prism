@@ -241,7 +241,7 @@ test('probe-material names niri-material and what is installed', (t) => {
 // The case three shipped packages were in: they knew `material`, and predated the
 // type= prism emits on noise. A probe of a minimal block says yes and apply then
 // fails, so the probe is the fragment the sink writes, rendered from the same code.
-for (const property of ['type=', 'iridescence', 'aurora', 'bevel-profile', 'reflection', 'edge-highlight', 'accent-tint',
+for (const property of ['type=', 'iridescence', 'bevel-profile', 'reflection', 'edge-highlight', 'accent-tint',
   'key-light-accent', 'key-light-intensity', 'transmit']) test(`probe-material rejects a build too old for ${property}`, (t) => {
   const { dir } = fixture(t);
   const probe = fileURLToPath(new URL('../../../integrations/niri/probe-material', import.meta.url));
@@ -687,11 +687,10 @@ test('light mode omits the rule, prints the notice, and prism records it', (t) =
 // real build through each one.
 const OFF = "or turn the shell remap off with 'prism set shell.remap false'";
 const DARKEN = 'darken the glass (a darker attenuation color, more thickness or less attenuation distance), '
-  + `set aurora and iridescence to 0, ${OFF}`;
+  + `set iridescence to 0, ${OFF}`;
 const refusal = (reason) => `Error: surface-remap: material "terminal-glass" ${reason}`;
 const REFUSALS = [
   ['transmits 0.128 in its most open channel; the shell match supports dark glass up to 0.01', DARKEN],
-  ['sets aurora 0.5, which the shell match does not follow', DARKEN],
   ['sets iridescence 0.5, which the shell match does not follow', DARKEN],
   ['leaves tint out of transmit', `put tint back in the transmit chain, ${OFF}`],
   ['has saturation after tint', `move saturation ahead of tint, ${OFF}`],

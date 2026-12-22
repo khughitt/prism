@@ -103,7 +103,7 @@ test('the shipped rack loads against the shipped defs, schema, and dry file', ()
   assert.equal(rack.group, 'Focus');
   assert.deepEqual(rack.shared, ['slab', 'ripple', 'ring', 'glint']);
   assert.deepEqual(rack.devices.map((d) => d.device), [
-    'backdrop', 'distortion', 'refraction', 'fringing', 'directionalBlur', 'saturation', 'noise', 'tint', 'aurora',
+    'backdrop', 'distortion', 'refraction', 'fringing', 'directionalBlur', 'saturation', 'noise', 'tint',
     'reflection', 'edgeHighlight', 'iridescence',
   ]);
   assert.deepEqual(rack.devices.filter((d) => d.requires).map((d) => [d.device, d.requires]),
@@ -113,7 +113,7 @@ test('the shipped rack loads against the shipped defs, schema, and dry file', ()
   assert.deepEqual(backdrop.interactions.map((i) => [i.kind, i.device, i.source]), [['attenuates', 'refraction', 'schema']]);
   assert.deepEqual(rack.devices.map((d) => d.family), [
     'source', 'geometry', 'transmission', 'transmission', 'transmission', 'transmission', 'transmission',
-    'transmission', 'light', 'light', 'light', 'light',
+    'transmission', 'light', 'light', 'light',
   ]);
   assert.deepEqual(rack.devices.find((d) => d.device === 'tint').shared, ['glass.tintSource', 'glass.tintAccentMix']);
   assert.deepEqual(rack.devices.find((d) => d.device === 'tint').rows, ['Session hue', 'Tint distance']);
@@ -131,7 +131,7 @@ test('the cards follow the chain: each movable device sits where the chain puts 
   const names = (list) => list.map((d) => d.device);
   const rack = shippedRack(DEFAULT);
   assert.deepEqual(names(rack.devices), ['backdrop', 'distortion', 'refraction', 'fringing', 'directionalBlur',
-    'saturation', 'noise', 'tint', 'aurora', 'reflection', 'edgeHighlight', 'iridescence']);
+    'saturation', 'noise', 'tint', 'reflection', 'edgeHighlight', 'iridescence']);
   assert.deepEqual(rack.devices.filter((d) => d.movable).map((d) => [d.device, d.optic, d.site, d.index]),
     [['saturation', 'saturation', 'transmit', 0], ['noise', 'noise', 'transmit', 1], ['tint', 'tint', 'transmit', 2]]);
   assert.deepEqual(rack.devices.find((d) => d.device === 'noise').placements, ['source', 'transmit', 'film']);
@@ -162,7 +162,7 @@ test('each chain says how many fixed devices precede it and what may sit there',
   assert.deepEqual(shippedRack(DEFAULT).chains, [
     { site: 'source', before: 0, accepts: ['noise'], family: 'source', scope: 'output' },
     { site: 'transmit', before: 5, accepts: ['saturation', 'noise', 'tint'], family: 'transmission', scope: 'material' },
-    { site: 'film', before: 9, accepts: ['noise'], family: 'post', scope: 'material' },
+    { site: 'film', before: 8, accepts: ['noise'], family: 'post', scope: 'material' },
   ]);
 });
 

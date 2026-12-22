@@ -138,7 +138,7 @@ before generated config changes.
 Non-manual sources show a locked installed swatch from the last apply. Tint bypass
 emits white without palette/session hue. Neutral reset chooses manual white, zero
 mix and zero session hue. The ring keeps its own source: select manual there too
-if its malformed palette still blocks apply. Aurora/Rainbow use manual colors.
+if its malformed palette still blocks apply. Rainbow uses manual colors.
 Palette changes do not rewrite saved looks.
 
 Absorption depends on depth and tint distance: flat-face transmittance is roughly
@@ -169,7 +169,7 @@ Turning `shell.remap` off answers every case:
 | niri's reason | Other remedy |
 | --- | --- |
 | Transmits more than 1% in any channel | Darken the glass, or use more depth or less tint distance. |
-| Sets aurora or iridescence | Set it to 0. |
+| Sets iridescence | Set it to 0. |
 | Leaves tint out of `transmit` | Put tint back in that chain. |
 | Has saturation other than 1 after tint | Move saturation ahead of tint. |
 | Has noise above 0 after tint, `film` included | Move the noise ahead of tint or set it to 0. |

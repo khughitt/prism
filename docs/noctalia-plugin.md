@@ -86,7 +86,7 @@ not create writes. Broken-look recovery restores preserved scratch on reconcilia
 ## Presentation and retention
 
 Title has one visible toggle. Other visible groups are sections ordered by UI
-metadata; the rack group contains one card per placed device, currently twelve
+metadata; the rack group contains one card per placed device, currently eleven
 when all are in a chain. Cards stand in processing order, which for saturation,
 noise and tint follows `glass.chain`. A line under the rack header names the layer
 a saved order comes from, or offers a reset while the order is a pending edit. Devices in no

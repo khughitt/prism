@@ -67,13 +67,6 @@ devices:
     rows: [Session hue, Tint distance]
     shared: [glass.tintSource, glass.tintAccentMix]
     bypass: glass.bypass.tint
-  - device: aurora
-    label: Aurora
-    stage: aurora
-    mix: Aurora
-    rows: [Drift rate, Color A, Color B]
-    shared: []
-    bypass: glass.bypass.aurora
   - device: reflection
     label: Reflection
     stage: reflection

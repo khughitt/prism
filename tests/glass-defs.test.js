@@ -8,17 +8,8 @@ import { defsDir } from '../src/paths.js';
 // must never offer a value the compositor rejects.
 const NATIVE = {
   'glass.iridescence': { range: [0, 1], default: 0 },
-  'glass.aurora': { range: [0, 1], default: 0 },
-  'glass.auroraDriftHz': { range: [0, 30], default: 4 },
-  'glass.auroraColorA': { default: "#3dffb0" },
-  'glass.auroraColorB': { default: "#7a5cff" },
   'glass.inactive.iridescence': { range: [0, 1], default: 0 },
-  'glass.inactive.aurora': { range: [0, 1], default: 0 },
-  'glass.inactive.auroraDriftHz': { range: [0, 30], default: 4 },
-  'glass.inactive.auroraColorA': { default: "#3dffb0" },
-  'glass.inactive.auroraColorB': { default: "#7a5cff" },
   'glass.bypass.iridescence': { default: false },
-  'glass.bypass.aurora': { default: false },
   'glass.bevelProfile': { range: [1, 8], default: 1 },
   'glass.inactive.bevelProfile': { range: [1, 8], default: 1 },
   'glass.reflection': { range: [0, 1], default: 0 },
@@ -99,6 +90,11 @@ const REMOVED = [
   'glass.gridOverlay', 'glass.calibrate', 'glass.probeExposure',
   'glass.samples', 'glass.springDampingRatio',
   'glass.springStiffness', 'glass.springEpsilon',
+  'glass.aurora', 'glass.inactive.aurora',
+  'glass.auroraDriftHz', 'glass.inactive.auroraDriftHz',
+  'glass.auroraColorA', 'glass.inactive.auroraColorA',
+  'glass.auroraColorB', 'glass.inactive.auroraColorB',
+  'glass.bypass.aurora',
   'terminal.blur', 'terminal.saturation.active', 'terminal.saturation.inactive',
   'terminal.window.opacity.active', 'terminal.window.opacity.inactive',
   'terminal.noise.active', 'terminal.noise.inactive',
@@ -328,10 +324,6 @@ test('visible numeric defaults lie on their slider grids', () => {
 
 const MATRIX = [
   ['Iridescence', 'glass.iridescence', 'glass.inactive.iridescence'],
-  ['Aurora', 'glass.aurora', 'glass.inactive.aurora'],
-  ['Drift rate', 'glass.auroraDriftHz', 'glass.inactive.auroraDriftHz'],
-  ['Color A', 'glass.auroraColorA', 'glass.inactive.auroraColorA'],
-  ['Color B', 'glass.auroraColorB', 'glass.inactive.auroraColorB'],
   ['Frosted backdrop', 'glass.backdropBlur', 'glass.inactive.backdropBlur'],
   ['Blur', 'glass.roughness', 'glass.inactive.roughness'],
   ['Tint', 'glass.attenuationColor', 'glass.inactive.attenuationColor'],
@@ -378,7 +370,6 @@ test('the terminal opacity pair is hidden from the panel', () => {
 // number (docs/definitions.md).
 const BYPASS = [
   ['glass.bypass.iridescence', 'Bypass iridescence', 435],
-  ['glass.bypass.aurora', 'Bypass aurora', 455],
   ['glass.bypass.backdrop', 'Bypass backdrop', 400],
   ['glass.bypass.distortion', 'Bypass distortion', 410],
   ['glass.bypass.refraction', 'Bypass refraction', 420],
@@ -577,16 +568,8 @@ const NEUTRAL = {
   'glass.accentTint': 0,
   'glass.inactive.accentTint': 0,
   'glass.iridescence': 0,
-  'glass.aurora': 0,
-  'glass.auroraDriftHz': 4,
-  'glass.auroraColorA': "#3dffb0",
-  'glass.auroraColorB': "#7a5cff",
   'glass.inactive.iridescence': 0,
-  'glass.inactive.aurora': 0,
-  'glass.inactive.auroraDriftHz': 4,
-  'glass.inactive.auroraColorA': "#3dffb0",
-  'glass.inactive.auroraColorB': "#7a5cff",
-  'glass.bypass.iridescence': false, 'glass.bypass.aurora': false,
+  'glass.bypass.iridescence': false,
   'glass.bevelProfile': 1, 'glass.inactive.bevelProfile': 1,
   'glass.reflection': 0, 'glass.inactive.reflection': 0,
   'glass.edgeHighlight': 0, 'glass.inactive.edgeHighlight': 0,
@@ -636,15 +619,9 @@ test('neutral saturation and refraction are identities, not zeroes', () => {
   assert.equal(defs.get('glass.ior').range[0], 1);
 });
 
-test('drift controls use whole Hz so every offered rate parses in niri', () => {
-  const defs = loadDefs(defsDir());
-  for (const key of ['glass.auroraDriftHz', 'glass.inactive.auroraDriftHz']) {
-    const def = defs.get(key);
-    assert.equal(def.type, 'int');
-    assert.deepEqual(def.range, [0, 30]);
-    assert.equal(def.ui.step, 1);
-    assert.equal(def.ui.unit, 'Hz');
-  }
+test('lightIor description no longer claims to drive aurora', () => {
+  const def = loadDefs(defsDir()).get('glass.lightIor');
+  assert.doesNotMatch(def.description, /aurora/i);
 });
 
 test('palette tint controls are shared with explicit source and mix contracts', () => {
