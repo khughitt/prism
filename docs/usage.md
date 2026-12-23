@@ -133,9 +133,9 @@ tint cannot repair an incompatible build.
 
 Revert removes pending keys and reveals saved layers. Symmetric copies focused
 values to unfocused twins. Neutral writes the curated quiet values and exempts
-`glass.focusSplit`; it is not a blanket zero. `--group Focus`, for example, limits
-visible controls to that section. Without `--base` comparisons use resolved values;
-with it they use Default over definition defaults, which overlays can still hide.
+`glass.focusSplit` and `glass.chain`; it is not a blanket zero. `--group Focus`,
+for example, limits visible controls to that section. Without `--base` comparisons
+use resolved values; with it they use Default over definition defaults, which overlays can still hide.
 No-op resets write nothing; each affected sink runs at most once.
 Raise Refraction above 1 before judging roughness blur/directional blur; see the
 [interaction matrix](definitions.md#pipeline-and-structural-interactions).

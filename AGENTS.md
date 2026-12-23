@@ -30,8 +30,8 @@ bash and zsh on PATH.
   ([ops tooling](https://github.com/khughitt/ops/blob/main/docs/tooling.md)).
   `just check` runs mandatory hygiene (`tools/ops-check`, `tools/ops-docs check`,
   and `tasks check`) and runs the application JavaScript type check (`just check-code`),
-  as the pre-commit and push hooks do. `just gate` also requests the full suite.
-  Install the hooks in a fresh clone with `git config core.hooksPath .githooks`.
+  as the hooks do (a commit of only `docs_paths` files skips the type check).
+  `just gate` also requests the full suite. Install the hooks in a fresh clone with `git config core.hooksPath .githooks`.
   Push hooks time mandatory hygiene separately from their broad child, so those
   hook timings cannot be compared to the old combined hook/suite durations.
 - `.github/workflows/ci.yml` runs one qualified standard Linux job on every branch push

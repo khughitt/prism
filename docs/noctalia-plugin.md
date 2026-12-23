@@ -79,7 +79,7 @@ the store lock. Explicit selection is unguarded and may queue rapid new choices.
 An optimistic ordinary selection clears local pending flags. Keep/Clear/Rename/
 Delete/Save As stay disabled and handler-guarded until a non-invalidated authoritative
 describe is accepted, including after command or refresh failure. Sliders and
-rapid selections remain available. Handlers look up current keys, so a slider
+the look dropdown remain available. Handlers look up current keys, so a slider
 queued after selection writes the incoming look. Programmatic model echoes do
 not create writes. Broken-look recovery restores preserved scratch on reconciliation.
 
