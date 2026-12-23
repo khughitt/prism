@@ -1,5 +1,5 @@
 // prism's declared command table equals its rows in tools/cli.toml, and `run` behaves
-// as the CLI vocabulary requires (ops docs/specs/2026-09-20-cli-conventions-design.md).
+// as the CLI vocabulary requires (ops docs/cli-conventions.md).
 import test, { beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';

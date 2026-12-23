@@ -7,8 +7,7 @@
 # Fresh clone: `git config core.hooksPath .githooks` to install the hooks.
 # Every recipe runs through the vendored timing wrapper `tools/tt` (source of truth:
 # ops `bin/tt`), which appends one line per run to the shared timing log.
-# Design: ops docs/specs/2026-09-04-test-ci-audit-design.md,
-# docs/specs/2026-09-28-test-ci-act-design.md.
+# Reference: ops docs/tooling.md.
 
 set quiet
 set positional-arguments
