@@ -35,7 +35,7 @@ the surrounding config. Rejected validation restores the previous generated file
 A successful validation publishes installed colors before requesting reload;
 reload failure remains an error but leaves validated output available for cold start.
 
-The fragment contains layout gaps, terminal opacity, native material assignment
+The fragment contains layout gaps, native material assignment
 for `terminal.apps` and, with glass on, the shell remap rule below. Glass turns the compositor gradient focus ring off because
 the material supplies its own ring. Default terminal background opacity is zero.
 With focus split, unfocused optics use their own fixed defaults: changing a focused

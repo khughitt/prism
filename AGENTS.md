@@ -42,8 +42,7 @@ bash and zsh on PATH.
   on origin, including nested branches. Tags and other remotes are uncovered and
   warn under policy-off; cancelled or absent runs leave their revision unverified.
 - Hosted setup uses Node 26, Python 3.12 and Lua 5.4; the development host currently
-  uses Lua 5.5.1. Noctalia 5.4.1's release vendors Luau 0.742 (the installed package's
-  exact Luau revision is not exposed). Offline PUC Lua checks do not certify the
+  uses Lua 5.5.1. Offline PUC Lua checks do not certify Noctalia's
   embedded Luau runtime or a live desktop. Hosted CI omits the single Noctalia CLI
   palette test because it does not install Noctalia; report that skip explicitly.
 - `just docs` regenerates the identity regions of README.md and AGENTS.md after an
