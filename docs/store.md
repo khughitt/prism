@@ -101,6 +101,8 @@ Sink and status locks separately serialize output and status publication.
 | Keep in look or pair | Write the whole look, then clear scratch in runtime; verify effective values do not change. The resolved bus is not rewritten by commit. |
 | Save As | Write destination full snapshot, remove its current-wallpaper pair, retain other pairs; select it with empty scratch. Outgoing look is untouched. |
 | Clear pair | Replace look without that pair, retain slots and scratch, then bus/apply. |
+| Delete active pair | Publish the slots without the wallpaper, scratch preserved; replace look without that pair; then bus/apply. |
+| Delete inactive pair | Replace look without that pair; slots, scratch and bus are untouched. |
 | Delete active profile | Publish Default selection with scratch preserved; unlink profile; then bus/apply. |
 | Rename active profile | Hard-link complete file; repoint runtime; unlink old name. Preserve appearance and bus. |
 
@@ -114,7 +116,8 @@ Rendered Keep, Save As, Clear, Rename and Delete actions carry both
 `--expect-look` (`default` or `profile:<name>`) and `--expect-wallpaper`
 (`none` or `id:<id>`). Both are required together when used and are checked under
 the lock before mutation; a stale pair of slots fails. Direct CLI calls may omit
-both. A wallpaper operation also checks its positional ID against the active one.
+both. `commit wallpaper` and `context clear wallpaper` also check their positional ID
+against the active one; `context delete wallpaper` accepts any pair in the selected look.
 Explicit profile selection carries no expected-slot guard.
 
 ## Failure and recovery
