@@ -51,7 +51,7 @@ bash and zsh on PATH.
   with the copy in the niri-material checkout (`NIRI_MATERIAL_DIR`, or the registered
   `material` project), so a schema change on either side alone fails it. Hosted CI
   supplies a separate sparse renderer checkout pinned to
-  [9872dfa](https://github.com/khughitt/niri-material/commit/9872dfab42122e199c445301bfef28a1bec84e79).
+  [8da3021](https://github.com/khughitt/niri-material/commit/8da30211f7929c88cd889699e2eaa27042b0e1d6).
   This compares a fixed renderer revision; update the pin when changing the schema.
   The hosted renderer comparison must execute rather than skip.
   `tests/pipeline-interactions.test.js` fails while the generated block of
