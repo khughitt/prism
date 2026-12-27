@@ -123,7 +123,11 @@
         "bevel-profile",
         "offset-x",
         "offset-y",
-        "jelly-flex"
+        "jelly-flex",
+        "elastic-drag",
+        "elastic-drag spring=",
+        "elastic-drag friction=",
+        "elastic-drag lens="
       ],
       "reads": [
         "bevel",
@@ -131,6 +135,10 @@
         "offset-x",
         "offset-y",
         "jelly-flex",
+        "elastic-drag",
+        "elastic-drag spring=",
+        "elastic-drag friction=",
+        "elastic-drag lens=",
         "thickness"
       ],
       "responses": [
